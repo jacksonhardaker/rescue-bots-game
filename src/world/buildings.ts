@@ -4,6 +4,7 @@ import { getTerrainHeight } from './terrain.js';
 import { toonGrad3, applyCartoonInkOutlines } from '../rendering/materials.js';
 import { mergeStaticMeshesInGroup, freezeStaticHierarchy } from '../rendering/meshOptimizer.js';
 import { worldColliders, registerCullableObject, ramps, stateHolder } from '../state/gameState.js';
+import { attachBuildingHolidayDecor } from './seasonal.js';
 import {
     buildFirehouseHQMesh,
     buildRoboWashMesh,
@@ -195,7 +196,8 @@ export function initBuildings(scene?: THREE.Scene) {
     swapPadRing = hqRes.swapPadRing;
     const hqY = getTerrainHeight(HQ_POS.x, HQ_POS.z);
     hqGroup.position.set(HQ_POS.x, hqY, HQ_POS.z);
-    mergeStaticMeshesInGroup(hqGroup, [hqRadarPivot, swapPadRing]);
+    const hqHoliday = attachBuildingHolidayDecor(hqGroup, 30, 15.5, 25, 10.2);
+    mergeStaticMeshesInGroup(hqGroup, [hqRadarPivot, swapPadRing, hqHoliday]);
     s.add(hqGroup);
     registerCullableObject(hqGroup, HQ_POS.x, hqY + 12, HQ_POS.z, 55);
     worldColliders.push({ x: HQ_POS.x, z: HQ_POS.z, r: 19.5 });
@@ -212,7 +214,8 @@ export function initBuildings(scene?: THREE.Scene) {
     hospitalHelipadBeacons.push(...hospRes.helipadBeacons);
     const hospY = getTerrainHeight(HOSPITAL_POS.x, HOSPITAL_POS.z);
     hospitalGroup.position.set(HOSPITAL_POS.x, hospY, HOSPITAL_POS.z);
-    mergeStaticMeshesInGroup(hospitalGroup, [hospitalDropRing, ...hospitalBayStrobes, ...hospitalHelipadBeacons]);
+    const hospHoliday = attachBuildingHolidayDecor(hospitalGroup, 34, 17.5, 25, 11.4);
+    mergeStaticMeshesInGroup(hospitalGroup, [hospitalDropRing, ...hospitalBayStrobes, ...hospitalHelipadBeacons, hospHoliday]);
     s.add(hospitalGroup);
     registerCullableObject(hospitalGroup, HOSPITAL_POS.x, hospY + 22, HOSPITAL_POS.z, 76);
     // Solid gap-free AABB wall colliders around Main Hospital Wing, Ambulance Bay outer walls, and ER Canopy pillars —
@@ -264,7 +267,8 @@ export function initBuildings(scene?: THREE.Scene) {
     dinerBurgerGroup = dinerRes.dinerBurgerGroup;
     dinerY = getTerrainHeight(DINER_POS.x, DINER_POS.z);
     dinerGroup.position.set(DINER_POS.x, dinerY, DINER_POS.z);
-    mergeStaticMeshesInGroup(dinerGroup, [dinerBurgerGroup]);
+    const dinerHoliday = attachBuildingHolidayDecor(dinerGroup, 15, 7.6, 15, 4.8);
+    mergeStaticMeshesInGroup(dinerGroup, [dinerBurgerGroup, dinerHoliday]);
     s.add(dinerGroup);
     registerCullableObject(dinerGroup, DINER_POS.x, dinerY + 6, DINER_POS.z, 32);
     worldColliders.push({ x: DINER_POS.x + 4.2, z: DINER_POS.z, r: 8.5 });
@@ -336,7 +340,8 @@ export function initBuildings(scene?: THREE.Scene) {
         const gy = getTerrainHeight(x, z);
         group.position.set(x, gy, z);
         group.rotation.y = rotY;
-        mergeStaticMeshesInGroup(group);
+        const holidayDecor = attachBuildingHolidayDecor(group, w, h, d);
+        mergeStaticMeshesInGroup(group, [holidayDecor]);
         targetScene.add(group);
         registerCullableObject(group, x, gy + h * 0.5, z, Math.max(w, d, h) + 12);
         worldColliders.push({ x, z, r: Math.max(w, d) * 0.58 });

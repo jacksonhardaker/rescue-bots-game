@@ -20,6 +20,7 @@ type PlayerStateExt = PlayerState & { pitch?: number; roll?: number };
 type BuddyStateExt = BuddyBotState & { mode?: string; pitch?: number; roll?: number };
 import { checkBoulderScoopAttack, checkWaterCannonFoliage } from '../world/vegetation.js';
 import { isDumpsterNearPlayer, triggerDumpsterHopperDump } from '../world/dumpsters.js';
+import { isPlayerInRefuseTippingBay, triggerSalvageRefuseDump } from '../world/refuseCenter.js';
 import { SVG_ICONS } from '../ui/icons.js';
 
 import { waypointGroup } from './movement.js';
@@ -726,7 +727,10 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 ? meta.dinoActionLabel
                 : (isBoat ? (meta.boatActionLabel || 'TWIN DELUGE CANNON') : (isVeh ? meta.vehActionLabel : meta.botActionLabel));
 
-            if (player.botType === 'SALVAGE' && isDumpsterNearPlayer(player, 8.5)) {
+            if (player.botType === 'SALVAGE' && isPlayerInRefuseTippingBay(17.5)) {
+                actionKey = 'RECYCLE_CENTER';
+                actionLabel = 'DUMP HOPPER';
+            } else if (player.botType === 'SALVAGE' && isDumpsterNearPlayer(player, 8.5)) {
                 actionKey = 'DUMPSTER_LIFT';
                 actionLabel = 'HOPPER DUMP';
             }
@@ -2264,6 +2268,10 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
 
             if (player.botType === 'SALVAGE') {
+                if (isPlayerInRefuseTippingBay(17.5)) {
+                    triggerSalvageRefuseDump();
+                    return;
+                }
                 if (isDumpsterNearPlayer(player, 8.5)) {
                     triggerDumpsterHopperDump(player);
                     return;

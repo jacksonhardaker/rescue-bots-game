@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { scene } from '../rendering/scene.js';
 import { getTerrainHeight, getSurfaceHeight, isPointInWater, isNearWater, isPointOnRoad, getZoneName, getWaterSurfaceY } from '../world/terrain.js';
+import { isPointOnIceRink } from '../world/seasonal.js';
 import { player, buddyBot, botRigs, input, ramps, stateHolder, worldColliders, queryNearbyColliders, worldState } from '../state/gameState.js';
 import {
     resolveUndergroundCollisions, getUndergroundCameraClamp,
@@ -520,6 +521,8 @@ waypointGroup.add(wpArrowCone);
                 target.closest('#planet-solar-btn') ||
                 target.closest('#sigma-action-btn') ||
                 target.closest('#patient-transport-hud') ||
+                target.closest('#salvage-hopper-hud') ||
+                target.closest('#train-passenger-hud') ||
                 target.closest('#rail-tunnel-hud') ||
                 target.closest('#btn-enter-tunnel') ||
                 target.closest('#btn-rail-switch') ||
@@ -891,8 +894,17 @@ waypointGroup.add(wpArrowCone);
                 player.heading -= moveX * turnRate * dt;
             }
 
+            const onIceRink = worldState.activeArea === 'SURFACE' && !isFlyingCopter && !isToreinbottoOnRail && isPointOnIceRink(player.pos.x, player.pos.z);
+            if (onIceRink) {
+                maxSpeed *= 1.15;
+                if (Math.abs(player.speed) > 3.5 && Math.random() < 0.32) {
+                    spawnBurstParticles(player.pos.x, player.pos.y + 0.25, player.pos.z, 0xe0f2fe, 1, 0.45);
+                }
+            }
             const targetSpeed = moveY * maxSpeed;
-            const accel = player.mode === 'VEHICLE' ? 8.5 : (player.mode === 'DINO' ? 10.5 : 13.0);
+            const baseAccel = player.mode === 'VEHICLE' ? 8.5 : (player.mode === 'DINO' ? 10.5 : 13.0);
+            // Low-friction skating glide on the Town Plaza Ice Skating Rink when coasting!
+            const accel = onIceRink && Math.abs(targetSpeed) < Math.abs(player.speed) ? baseAccel * 0.24 : (onIceRink ? baseAccel * 0.58 : baseAccel);
             player.speed = THREE.MathUtils.lerp(player.speed, targetSpeed, Math.min(1, dt * accel));
 
             if (player.boostTimer > 0 && (player.mode === 'VEHICLE' || player.mode === 'DINO' || player.mode === 'HIDDEN_VEHICLE')) {

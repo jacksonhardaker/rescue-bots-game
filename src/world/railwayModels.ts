@@ -134,50 +134,58 @@ export function buildRailroadCrossingMesh(isNSHighway = true) {
     return { root: crossG, lamps };
 }
 
-export function buildCentralRailwayStationMesh() {
+export function buildCentralRailwayStationMesh(roofColor = 0x166534, signColor = 0x1e3a8a) {
     const stationG = new THREE.Group();
 
-    const platGeo = new THREE.BoxGeometry(7.5, 1.25, 46.0);
+    // Solid masonry sub-foundation so hillside platforms never float above sloped ground
+    const foundationGeo = new THREE.BoxGeometry(7.6, 4.6, 46.0);
+    const matFound = new THREE.MeshToonMaterial({ color: 0x475569, gradientMap: toonGrad3 });
+    const foundation = new THREE.Mesh(foundationGeo, matFound);
+    foundation.position.set(12.6, -2.3, 0);
+    stationG.add(foundation);
+
+    // Raised Passenger Platform: inner edge sits at x = 12.6 - 3.8 = 8.80m (strictly clear of 7.40m track half-width!)
+    const platGeo = new THREE.BoxGeometry(7.6, 1.25, 46.0);
     const matPlat = new THREE.MeshToonMaterial({ color: 0x94a3b8, gradientMap: toonGrad3 });
     const platform = new THREE.Mesh(platGeo, matPlat);
-    platform.position.set(11.3, 0.62, 0);
+    platform.position.set(12.6, 0.62, 0);
     platform.receiveShadow = true;
     stationG.add(platform);
 
-    const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 46.0), matHazardYellow);
-    edgeStrip.position.set(7.7, 1.27, 0);
+    const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 46.0), matHazardYellow);
+    edgeStrip.position.set(9.1, 1.27, 0);
     stationG.add(edgeStrip);
 
-    const matCanopyRoof = new THREE.MeshToonMaterial({ color: 0x166534, gradientMap: toonGrad4 });
+    const matCanopyRoof = new THREE.MeshToonMaterial({ color: roofColor, gradientMap: toonGrad4 });
     const matWoodPillar = new THREE.MeshToonMaterial({ color: 0x5c3a21, gradientMap: toonGrad3 });
     const matGoldLetter = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    const matNavySign = new THREE.MeshToonMaterial({ color: 0x1e3a8a, gradientMap: toonGrad3 });
+    const matNavySign = new THREE.MeshToonMaterial({ color: signColor, gradientMap: toonGrad3 });
 
     [-16, 0, 16].forEach(pz => {
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.4, 0.45), matWoodPillar);
-        pillar.position.set(12.8, 2.8, pz);
+        pillar.position.set(14.1, 2.8, pz);
         stationG.add(pillar);
     });
 
     const roofLeft = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.28, 42.0).rotateZ(0.24), matCanopyRoof);
-    roofLeft.position.set(12.3, 5.2, 0);
+    roofLeft.position.set(13.6, 5.2, 0);
     stationG.add(roofLeft);
 
     const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 14.5), matNavySign);
-    signBoard.position.set(8.6, 4.2, 0);
+    signBoard.position.set(9.9, 4.2, 0);
     const signText = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6, 13.8), matGoldLetter);
-    signText.position.set(8.6, 4.2, 0);
+    signText.position.set(9.9, 4.2, 0);
     stationG.add(signBoard, signText);
 
     const clockTower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 1.6), matWoodPillar);
-    clockTower.position.set(14.3, 6.2, 0);
+    clockTower.position.set(15.6, 6.2, 0);
     const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.25, 16).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    clockFace.position.set(13.45, 6.8, 0);
+    clockFace.position.set(14.75, 6.8, 0);
     stationG.add(clockTower, clockFace);
 
     [-10, 10].forEach(bz => {
         const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.65, 3.8), matWoodPillar);
-        bench.position.set(13.0, 1.55, bz);
+        bench.position.set(14.3, 1.55, bz);
         stationG.add(bench);
     });
 

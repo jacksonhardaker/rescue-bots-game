@@ -17,9 +17,12 @@ import { showToast } from './dialogs.js';
 
 import {
     islandTrain, findNearestRailwayPoint, RAIL_TUNNEL_PORTAL_POS,
-    RAIL_TRACKS, RAIL_SWITCHES, type RailTrackId
+    RAIL_TRACKS, RAIL_SWITCHES, RAIL_STATIONS, type RailTrackId
 } from '../world/railway.js';
 import { HQ_SWAP_PAD, HOSPITAL_POS, HOSPITAL_DROPOFF_PAD, bwX, bwZ, testYard } from '../world/buildings.js';
+import { REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from '../world/refuseCenter.js';
+import { ICE_RINK_POS } from '../world/seasonal.js';
+import { isWinterSeasonActive } from '../settings/settings.js';
 import { getPatientsMapData } from '../world/patients.js';
 import { visitingAutobots, WORLD_MEGA_LOCATIONS } from '../world/allies.js';
 import { morbotBattle } from '../world/morbot.js';
@@ -395,13 +398,30 @@ export function handleTacticalMapTap(clientX: number, clientY: number) {
                         worldZ = RAIL_TUNNEL_PORTAL_POS.z;
                         destLabel = 'Mainland Express Rail Tunnel Portal';
                     } else {
-                        destLabel = 'Griffin Rock Railway Track';
+                        const nearSt = RAIL_STATIONS.find(st => Math.hypot(worldX - st.x, worldZ - st.z) < 65);
+                        if (nearSt) {
+                            worldX = nearSt.x;
+                            worldZ = nearSt.z;
+                            destLabel = nearSt.name;
+                        } else {
+                            destLabel = 'Griffin Rock Railway Track';
+                        }
                     }
                 } else if (Math.hypot(worldX - HOSPITAL_POS.x, worldZ - HOSPITAL_POS.z) < 85) {
                     worldX = HOSPITAL_DROPOFF_PAD.x;
                     worldZ = HOSPITAL_DROPOFF_PAD.z;
                     ty = getSurfaceHeight(worldX, worldZ);
                     destLabel = 'Griffin Rock General Hospital';
+                } else if (Math.hypot(worldX - REFUSE_CENTER_POS.x, worldZ - REFUSE_CENTER_POS.z) < 80) {
+                    worldX = REFUSE_TIPPING_PAD.x;
+                    worldZ = REFUSE_TIPPING_PAD.z;
+                    ty = getSurfaceHeight(worldX, worldZ);
+                    destLabel = 'Griffin Rock Refuse Center';
+                } else if (isWinterSeasonActive() && Math.hypot(worldX - ICE_RINK_POS.x, worldZ - ICE_RINK_POS.z) < 55) {
+                    worldX = ICE_RINK_POS.x;
+                    worldZ = ICE_RINK_POS.z;
+                    ty = getSurfaceHeight(worldX, worldZ);
+                    destLabel = 'Town Plaza Ice Skating Rink';
                 }
                 const markerY = (canTraverseWater && isWaterPoint && !player.onRailwayTrack) ? -0.45 : Math.max(0.0, ty);
 
@@ -2211,10 +2231,23 @@ function ensureMinimapBgCache(w: number, h: number) {
                 ctx.fillText('GRIFFIN ROCK EXPRESS', lx, ly - 11);
             }
 
+            // Layer 5.8: 5 Passenger Railway Station Platform Pins
+            RAIL_STATIONS.forEach(st => {
+                const sx = cx + st.platformWorldX * mapScale;
+                const sz = cy + st.platformWorldZ * mapScale;
+                ctx.fillStyle = '#0ea5e9';
+                ctx.fillRect(sx - 4.2, sz - 4.2, 8.4, 8.4);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(sx - 4.2, sz - 4.2, 8.4, 8.4);
+            });
+
             // Layer 6: Key Island Landmarks with Badges
             const landmarks = [
                 { name: "RESCUE BOTS HQ", x: HQ_SWAP_PAD.x, z: HQ_SWAP_PAD.z, color: '#06b6d4' },
                 { name: "GRIFFIN HOSPITAL", x: HOSPITAL_POS.x, z: HOSPITAL_POS.z, color: '#dc2626' },
+                { name: "REFUSE CENTER", x: REFUSE_CENTER_POS.x, z: REFUSE_CENTER_POS.z, color: '#84cc16' },
+                ...(isWinterSeasonActive() ? [{ name: "TOWN ICE RINK", x: ICE_RINK_POS.x, z: ICE_RINK_POS.z, color: '#7dd3fc' }] : []),
                 { name: "DINO RIDGE", x: -750, z: -750, color: '#22c55e' },
                 { name: "BOARDWALK", x: bwX, z: bwZ, color: '#f59e0b' },
                 { name: "DR. GREENE'S LAB", x: testYard?.baseX ?? 0, z: testYard?.baseZ ?? 0, color: '#38bdf8' },

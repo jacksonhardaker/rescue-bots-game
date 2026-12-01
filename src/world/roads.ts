@@ -380,7 +380,15 @@ export function initRoads(scene?: THREE.Scene | null) {
         }
         s.add(createRoadRibbon(ptsMorocco, 14.0, false, -1.15, -5.5));
 
-        // 5. Inner Highway Ring Loop
+        // 4c. Griffin Rock Refuse & Recycling Center Access Road (Inner Ring 347.8, 211.5 -> Gate 448, 295)
+        const ptsRefuse = [];
+        for (let t = 0; t <= 1.001; t += 0.04) {
+            ptsRefuse.push({
+                x: 347.8 + t * (448.0 - 347.8),
+                z: 211.5 + t * (295.0 - 211.5)
+            });
+        }
+        s.add(createRoadRibbon(ptsRefuse, 15.0, false, -1.15, -5.5));
         const ptsInnerRing = [];
         const innerRingSteps = 320;
         for (let i = 0; i < innerRingSteps; i++) {
@@ -419,6 +427,8 @@ export function initRoads(scene?: THREE.Scene | null) {
         createRoadIntersectionPad(1300, 60, 15.5);              // East Lighthouse Lookout Terminal Apron
         createRoadIntersectionPad(-619.3, -1083.8, 19.5);       // Dr. Morocco Lair Junction (Morocco Road x Outer Ring)
         createRoadIntersectionPad(-820, -1180, 22.0);            // Dr. Morocco Lair Plateau Terminal Apron
+        createRoadIntersectionPad(347.8, 211.5, 18.0);           // Refuse Center Junction (Refuse Road x Inner Ring)
+        createRoadIntersectionPad(448.0, 295.0, 16.5);           // Refuse Center Gatehouse Apron
         createRoadIntersectionPad(-1085, 42, 16.0);             // West GroundBridge Turnout Apron (connects EW Highway to Portal A)
         createRoadIntersectionPad(24, 1040, 16.0);              // South Harbor GroundBridge Turnout Apron (connects NS Highway to Portal B)
 

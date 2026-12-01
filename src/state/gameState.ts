@@ -53,6 +53,8 @@ export const player: PlayerState = {
     lastSplatTime: 0,
     dumpsterTimer: 0,     // Salvage Dumpster Hopper Dump animation timer
     activeDumpster: null, // Currently gripped / dumped dumpster instance
+    salvageHopperLoad: 0, // Current scrap units loaded in Salvage's hopper (0..8)
+    refuseDumpTimer: 0,   // Refuse Center Mega Tipping Bay dump animation timer
     drillEquipTimer: 0,   // Boulder rotary auger drill equipment animation timer
     drillSpin: 0,
     dinoNudgeCooldown: 0, // Prevents repeated big-dino knockback impulses

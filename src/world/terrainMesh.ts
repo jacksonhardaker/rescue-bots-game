@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { getTerrainHeight, getInnerRoadRadius, getOuterRoadRadius, WORLD_SIZE } from './terrain.js';
 import { toonGrad3 } from '../rendering/materials.js';
 import { isMobileDevice } from '../rendering/scene.js';
-import { gameSettings } from '../settings/settings.js';
+import { gameSettings, isWinterSeasonActive } from '../settings/settings.js';
 import { freezeStaticHierarchy } from '../rendering/meshOptimizer.js';
 
 export let terrainMesh: THREE.Mesh | null = null;
@@ -25,6 +25,7 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
             const bCtx = baseCanvas.getContext('2d')!;
             const imgData = bCtx.createImageData(BASE_SIZE, BASE_SIZE);
             const data = imgData.data;
+            const winterMode = isWinterSeasonActive();
 
             for (let py = 0; py < BASE_SIZE; py++) {
                 const wz = (py / BASE_SIZE - 0.5) * WORLD_SIZE;
@@ -42,8 +43,12 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
                         // Wet golden shoreline sand
                         r = 217; g = 155; b = 38;
                     } else if (wy < 2.2) {
-                        // Warm golden beach sand
-                        r = 245; g = 208; b = 92;
+                        // Warm golden beach sand (lightly frosted in December)
+                        if (winterMode) {
+                            r = 224; g = 214; b = 186;
+                        } else {
+                            r = 245; g = 208; b = 92;
+                        }
                     } else if (distVolcano < 72 && wy > 56) {
                         // Volcano molten lava rim
                         r = 249; g = 95; b = 22;
@@ -52,17 +57,33 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
                         const band = Math.sin(wy * 0.45) > 0 ? 0 : 12;
                         r = 71 + band; g = 85 + band; b = 105 + band;
                     } else if (wy > 34) {
-                        // Highland cliff slate rock with cel-shaded contour bands
+                        // Highland cliff slate rock with cel-shaded contour bands (snow-capped in December!)
                         const band = Math.sin(wy * 0.5) > 0 ? 14 : 0;
-                        r = 100 + band; g = 116 + band; b = 139 + band;
+                        if (winterMode) {
+                            r = 182 + band; g = 200 + band; b = 220 + band;
+                        } else {
+                            r = 100 + band; g = 116 + band; b = 139 + band;
+                        }
                     } else if (wy > 16) {
-                        // Lush upland forest green
+                        // Lush upland forest green (or crisp alpine snowpack in December)
                         const patch = Math.sin(wx * 0.025) * Math.cos(wz * 0.025) > 0 ? 10 : 0;
-                        r = 52 + patch; g = 148 + patch; b = 34 + patch;
+                        if (winterMode) {
+                            r = 176 + patch; g = 198 + patch; b = 218 + patch;
+                        } else {
+                            r = 52 + patch; g = 148 + patch; b = 34 + patch;
+                        }
                     } else {
-                        // Rolling meadow check-pattern & organic clover patches
+                        // Rolling meadow check-pattern & organic clover/snowdrift patches
                         const wave = Math.sin(wx * 0.022) * Math.cos(wz * 0.022);
-                        if (wave > 0.15) {
+                        if (winterMode) {
+                            if (wave > 0.15) {
+                                r = 198; g = 216; b = 232;
+                            } else if (wave < -0.25) {
+                                r = 178; g = 199; b = 219;
+                            } else {
+                                r = 188; g = 208; b = 226;
+                            }
+                        } else if (wave > 0.15) {
                             r = 82; g = 183; b = 46;
                         } else if (wave < -0.25) {
                             r = 64; g = 160; b = 35;
@@ -87,8 +108,8 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
             ctx.scale(TEX_SIZE / WORLD_SIZE, TEX_SIZE / WORLD_SIZE);
             ctx.translate(WORLD_SIZE / 2, WORLD_SIZE / 2);
 
-            // 2. Hand-Drawn Cartoon Topographic Contour Lines & Grass Texture Strokes
-            ctx.strokeStyle = 'rgba(20, 83, 45, 0.22)';
+            // 2. Hand-Drawn Cartoon Topographic Contour Lines & Grass / Snowdrift Texture Strokes
+            ctx.strokeStyle = winterMode ? 'rgba(100, 145, 185, 0.25)' : 'rgba(20, 83, 45, 0.22)';
             ctx.lineWidth = 2.2;
             for (let i = 0; i < 2400; i++) {
                 const ang = (i * 1.6180339) * Math.PI * 2;
@@ -117,13 +138,13 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
                 ctx.fill();
 
                 // Outer concrete curb rim
-                ctx.fillStyle = '#cbd5e1';
+                ctx.fillStyle = winterMode ? '#b0c2d4' : '#cbd5e1';
                 ctx.beginPath();
                 ctx.roundRect(x0, z0, w, h, radius);
                 ctx.fill();
 
                 // Inner warm slate stone plaza floor (prevents blinding white blowout!)
-                ctx.fillStyle = '#94a3b8';
+                ctx.fillStyle = winterMode ? '#7c8fa6' : '#94a3b8';
                 ctx.beginPath();
                 ctx.roundRect(x0 + 4.5, z0 + 4.5, w - 9, h - 9, Math.max(2, radius - 2));
                 ctx.fill();
@@ -169,6 +190,8 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
             drawPavedPlaza(1320, 60, 65, 65, 16);
             // Dr. Morocco's Secret Cliffside Lair Plaza
             drawPavedPlaza(-820, -1180, 85, 85, 18);
+            // Griffin Rock Refuse & Recycling Center Yard
+            drawPavedPlaza(485, 295, 84, 76, 14);
 
             // 4. Crisp Vector Inner & Outer Ring Highways + Grand Arterials
             function traceHighwayLoopPath() {
@@ -212,6 +235,9 @@ export let shorelineFoamRing: THREE.Mesh | null = null;
                 // Dr. Morocco Lair Access Road (from Outer Ring Highway at -619.3, -1083.8 to Morocco Cliffside Lair at -820, -1180)
                 ctx.moveTo(-619.3, -1083.8);
                 ctx.lineTo(-820, -1180);
+                // Griffin Rock Refuse Center Access Road (from Inner Ring Highway at 347.8, 211.5 to Refuse Center West Gate at 448.0, 295.0)
+                ctx.moveTo(347.8, 211.5);
+                ctx.lineTo(448.0, 295.0);
             }
 
             // Layer 4A: Outer Black Ink Road Curb Outline
@@ -336,4 +362,14 @@ export function buildTerrainMesh(scene?: THREE.Scene | null) {
     }
 
     return { terrainMesh, waterMesh, shorelineFoamRing };
+}
+
+export function rebuildTerrainTextureForSeason() {
+    if (!terrainMesh) return;
+    const mat = terrainMesh.material as THREE.MeshToonMaterial;
+    const oldTex = mat.map;
+    const nextTex = createHighResTerrainTexture();
+    mat.map = nextTex;
+    mat.needsUpdate = true;
+    if (oldTex) oldTex.dispose();
 }

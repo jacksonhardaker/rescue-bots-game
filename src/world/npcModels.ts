@@ -134,7 +134,84 @@ export function createCivilianVehicleMesh(vType: string, bodyColorHex: number) {
         });
     }
 
-    if (vType === 'BUS') {
+    const strobes: THREE.Mesh[] = [];
+
+    if (vType === 'GARBAGE_TRUCK') {
+        const matCabWhite = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: toonGrad3 });
+        const matFrameDark = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: toonGrad3 });
+        const matLimeStripe = new THREE.MeshToonMaterial({ color: 0x84cc16, gradientMap: toonGrad3 });
+        const matAmberStrobe = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+
+        // Heavy steel chassis frame rails
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.65, 9.0), matFrameDark);
+        frame.position.set(0, 1.05, 0);
+        root.add(frame);
+
+        // Flat-front Municipal Cabover Cab (+Z forward)
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(3.85, 2.55, 2.55), matCabWhite);
+        cab.position.set(0, 2.35, 3.35);
+        cab.castShadow = true;
+        root.add(cab);
+
+        const cabRoofCap = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.28, 2.35), matBody);
+        cabRoofCap.position.set(0, 3.72, 3.35);
+        root.add(cabRoofCap);
+
+        const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(3.45, 1.15, 0.18), matCabinGlass);
+        frontGlass.position.set(0, 2.78, 4.58);
+        frontGlass.userData.noOutline = true;
+        const sideCabGlass = new THREE.Mesh(new THREE.BoxGeometry(3.92, 0.98, 1.55), matCabinGlass);
+        sideCabGlass.position.set(0, 2.75, 3.45);
+        sideCabGlass.userData.noOutline = true;
+        root.add(frontGlass, sideCabGlass);
+
+        // Dual Amber Sanitation Roof Beacons
+        [-1.15, 1.15].forEach(sx => {
+            const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.34, 10), matAmberStrobe);
+            beacon.position.set(sx, 4.02, 3.65);
+            beacon.userData.noOutline = true;
+            root.add(beacon);
+            strobes.push(beacon);
+        });
+
+        // High-Capacity Ribbed Rear Compactor Hopper Body
+        const hopper = new THREE.Mesh(new THREE.BoxGeometry(4.08, 2.95, 5.95), matBody);
+        hopper.position.set(0, 2.68, -1.15);
+        hopper.castShadow = true;
+        root.add(hopper);
+
+        // Rounded Upper Compactor Roof Arch
+        const hopperCrown = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.38, 5.75), matBody);
+        hopperCrown.position.set(0, 4.28, -1.15);
+        root.add(hopperCrown);
+
+        // Vertical Structural Compactor Ribs + Clean-Green Recycling Stripe
+        [-3.4, -2.0, -0.6, 0.8].forEach(rz => {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(4.22, 2.65, 0.22), matBody);
+            rib.position.set(0, 2.68, rz);
+            root.add(rib);
+        });
+        const ecoStripe = new THREE.Mesh(new THREE.BoxGeometry(4.26, 0.42, 5.65), matLimeStripe);
+        ecoStripe.position.set(0, 2.55, -1.15);
+        root.add(ecoStripe);
+
+        // Rear Tailgate Compactor Chute & Hydraulic Side-Loader Arm Detail
+        const tailgate = new THREE.Mesh(new THREE.BoxGeometry(3.88, 2.65, 0.68), matFrameDark);
+        tailgate.position.set(0, 2.52, -4.28);
+        root.add(tailgate);
+
+        [-2.08, 2.08].forEach(ax => {
+            const liftArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.85, 0.32), matLimeStripe);
+            liftArm.position.set(ax, 2.85, -3.55);
+            liftArm.rotation.x = 0.35;
+            root.add(liftArm);
+        });
+
+        // 3 Heavy Axles (Front Steer + Dual Tandem Rear Drive Axles)
+        addWheelPair(3.25, 0.96, 2.02);
+        addWheelPair(-1.85, 0.96, 2.05);
+        addWheelPair(-3.45, 0.96, 2.05);
+    } else if (vType === 'BUS') {
         const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.3, 10.2), matBody);
         chassis.position.set(0, 2.35, 0);
         chassis.castShadow = true;
@@ -198,7 +275,7 @@ export function createCivilianVehicleMesh(vType: string, bodyColorHex: number) {
         addWheelPair(-2.0, 0.82, 1.82);
     }
 
-    const frontZ = vType === 'BUS' ? 5.15 : (vType === 'PICKUP' ? 3.72 : (vType === 'VAN' ? 3.62 : 3.32));
+    const frontZ = vType === 'BUS' ? 5.15 : (vType === 'GARBAGE_TRUCK' ? 4.65 : (vType === 'PICKUP' ? 3.72 : (vType === 'VAN' ? 3.62 : 3.32)));
     const bumper = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.38, 0.35), matBumper);
     bumper.position.set(0, 0.85, frontZ);
     root.add(bumper);
@@ -247,5 +324,5 @@ export function createCivilianVehicleMesh(vType: string, bodyColorHex: number) {
     root.add(beamGroup);
 
     applyCartoonInkOutlines(root, 1.055, true);
-    return { root, wheels, headlights, taillights, beamGroup };
+    return { root, wheels, headlights, taillights, beamGroup, strobes };
 }

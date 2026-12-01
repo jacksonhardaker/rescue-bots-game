@@ -10,12 +10,15 @@ import { showToast } from '../ui/dialogs.js';
 import { speakBotCatchphrase } from '../physics/player.js';
 import { matStreetlampBulb } from './props.js';
 import { initWeatherHazards, updateWeatherHazards } from './weatherHazards.js';
+import { isWinterSeasonActive } from '../settings/settings.js';
 
 export type RainSystem = ReturnType<typeof createRainSystem>;
+export type SnowSystem = ReturnType<typeof createSnowSystem>;
 export type VolcanoEmberSystem = ReturnType<typeof createVolcanoEmberSystem>;
 export type StarFieldSystem = ReturnType<typeof createStarField>;
 
 export let rainSystem: RainSystem | null = null;
+export let snowSystem: SnowSystem | null = null;
 export let volcanoEmberSystem: VolcanoEmberSystem | null = null;
 export let starField: StarFieldSystem | null = null;
 export let auroraMesh: THREE.Mesh | null = null;
@@ -54,6 +57,39 @@ export function createRainSystem() {
 
     rainGroup.visible = false;
     return { group: rainGroup, drops: rainDrops };
+}
+
+// 1B. Procedural December Snowfall Particle System
+export function createSnowSystem() {
+    const flakeCount = 340;
+    const flakeGeo = new THREE.OctahedronGeometry(0.28, 0);
+    const flakeMatWhite = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+    const flakeMatIce = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.88 });
+    const snowGroup = new THREE.Group();
+    const flakes: Array<{ mesh: THREE.Mesh; speed: number; swayAmp: number; swayFreq: number; phase: number }> = [];
+
+    for (let i = 0; i < flakeCount; i++) {
+        const flake = new THREE.Mesh(flakeGeo, i % 3 === 0 ? flakeMatIce : flakeMatWhite);
+        flake.userData.noOutline = true;
+        flake.position.set(
+            (Math.random() - 0.5) * 135,
+            Math.random() * 52,
+            (Math.random() - 0.5) * 135
+        );
+        const s = 0.65 + Math.random() * 0.85;
+        flake.scale.setScalar(s);
+        flakes.push({
+            mesh: flake,
+            speed: 5.2 + Math.random() * 4.6,
+            swayAmp: 1.8 + Math.random() * 2.6,
+            swayFreq: 1.1 + Math.random() * 1.4,
+            phase: Math.random() * Math.PI * 2
+        });
+        snowGroup.add(flake);
+    }
+
+    snowGroup.visible = false;
+    return { group: snowGroup, flakes };
 }
 
 // 2. Volcano Ash & Molten Ember Particle System
@@ -217,6 +253,19 @@ export const WEATHER_MODES = [
         desc: "Warm gentle golden sunshine & dusk approaching across Griffin Rock!"
     },
     {
+        id: 'SNOW',
+        name: 'Winter Snowfall',
+        skyColor: 0x8fb8de,
+        fogColor: 0xc6dcf2,
+        fogDensity: 0.00048,
+        sunColor: 0xf1f5f9,
+        sunIntensity: 0.94,
+        hemiIntensity: 0.70,
+        headlightIntensity: 1.6,
+        banner: "WINTER SNOWFALL!",
+        desc: "Fluffy December snowflakes drifting gently across Griffin Rock!"
+    },
+    {
         id: 'RAIN',
         name: 'Summer Rainstorm',
         skyColor: 0x334155,
@@ -295,6 +344,7 @@ export function applyWeatherMode(idx: number, announce = true) {
 
     // Set matching time of day for the chosen weather mode if manually activated
     if (w.id === 'SUNNY') timeOfDay = 12.0;
+    else if (w.id === 'SNOW') timeOfDay = 11.0;
     else if (w.id === 'SUNSET') timeOfDay = 18.2;
     else if (w.id === 'NIGHT') timeOfDay = 22.0;
     else if (w.id === 'RAIN') timeOfDay = 14.5;
@@ -316,7 +366,7 @@ export function applyWeatherMode(idx: number, announce = true) {
         if (w.id === 'RAIN') sfx.playThunderRumble();
         else if (w.id === 'VOLCANO') sfx.playVolcanoRumble();
         else if (w.id === 'FOG') sfx.playFoghorn();
-        else if (w.id === 'SUNNY') sfx.playStuntChime();
+        else if (w.id === 'SUNNY' || w.id === 'SNOW') sfx.playStuntChime();
         speakBotCatchphrase(player.botType, 'WEATHER_' + w.id);
     }
 }
@@ -360,6 +410,7 @@ function applyVisualWeatherState(w: typeof WEATHER_MODES[0]) {
     }
 
     if (rainSystem && rainSystem.group) rainSystem.group.visible = (w.id === 'RAIN');
+    if (snowSystem && snowSystem.group) snowSystem.group.visible = (w.id === 'SNOW');
     if (volcanoEmberSystem && volcanoEmberSystem.group) volcanoEmberSystem.group.visible = (w.id === 'VOLCANO');
     if (auroraMesh) auroraMesh.visible = (w.id === 'NIGHT');
     if (starField && starField.group) starField.group.visible = (w.id === 'NIGHT');
@@ -417,9 +468,10 @@ export function updateWeather(dt: number, now: number, playerRef: PlayerState) {
             } else if (phase === 'DUSK' && currentMode.id !== 'SUNSET') {
                 applyWeatherMode(WEATHER_MODES.findIndex(m => m.id === 'SUNSET'), true);
             } else if (phase === 'DAY') {
-                // Daytime weather roll: 70% Sunny, 18% Rain, 12% Fog
                 const roll = Math.random();
-                const nextId = roll < 0.70 ? 'SUNNY' : (roll < 0.88 ? 'RAIN' : 'FOG');
+                const nextId = isWinterSeasonActive()
+                    ? (roll < 0.65 ? 'SNOW' : (roll < 0.90 ? 'SUNNY' : 'FOG'))
+                    : (roll < 0.70 ? 'SUNNY' : (roll < 0.88 ? 'RAIN' : 'FOG'));
                 if (currentMode.id !== nextId) {
                     applyWeatherMode(WEATHER_MODES.findIndex(m => m.id === nextId), true);
                 }
@@ -484,11 +536,13 @@ export function initWeather(sceneNode: THREE.Scene) {
     if (!s) return;
 
     if (!rainSystem) rainSystem = createRainSystem();
+    if (!snowSystem) snowSystem = createSnowSystem();
     if (!volcanoEmberSystem) volcanoEmberSystem = createVolcanoEmberSystem();
     if (!starField) starField = createStarField();
     if (!auroraMesh) auroraMesh = createAuroraMesh();
 
     s.add(rainSystem.group);
+    s.add(snowSystem.group);
     s.add(volcanoEmberSystem.group);
     s.add(starField.group);
     s.add(auroraMesh);

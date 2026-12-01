@@ -12,6 +12,7 @@ import {
     applyProgressionData,
     loadProgression,
     progression,
+    getHeroPoints,
     type ProgressionData
 } from '../src/progression/progression.ts';
 
@@ -268,5 +269,22 @@ describe('Progression Schema Migrations & Backwards Compatibility', () => {
         assert.deepEqual(normalized.visitedPlanets, ['MARS', 'PLUTO']);
         assert.deepEqual(normalized.completedMissions, [1, 3]);
         assert.equal(normalized.underwaterMoroccoCalmed, true);
+    });
+
+    it('preserves additive totalPassengersDelivered and totalRefuseDumps fields and awards Hero Points', () => {
+        const legacyWithoutNewFields = normalizeProgressionData({ saveVersion: 4, totalEnergonCubes: 5 });
+        assert.equal(legacyWithoutNewFields.totalPassengersDelivered, 0);
+        assert.equal(legacyWithoutNewFields.totalRefuseDumps, 0);
+
+        const basePts = getHeroPoints(legacyWithoutNewFields);
+        const withActivity = normalizeProgressionData({
+            saveVersion: 4,
+            totalEnergonCubes: 5,
+            totalPassengersDelivered: 3,
+            totalRefuseDumps: 2
+        });
+        assert.equal(withActivity.totalPassengersDelivered, 3);
+        assert.equal(withActivity.totalRefuseDumps, 2);
+        assert.equal(getHeroPoints(withActivity), basePts + 3 * 4 + 2 * 6);
     });
 });

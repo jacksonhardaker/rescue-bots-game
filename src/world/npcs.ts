@@ -78,6 +78,9 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
     headlights: THREE.Mesh[];
     taillights: THREE.Mesh[];
     beamGroup: THREE.Group;
+    strobes?: THREE.Mesh[];
+    sanitationTimer?: number;
+    sanitationCooldown?: number;
     knockbackVx?: number;
     knockbackVz?: number;
     prevX?: number;
@@ -134,6 +137,13 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
                 halfWidth: 2.2,
                 halfLength: 5.1,
                 mass: 14000 // 14.0 metric tons
+            },
+            GARBAGE_TRUCK: {
+                width: 4.1,
+                length: 9.4,
+                halfWidth: 2.05,
+                halfLength: 4.7,
+                mass: 11500 // 11.5 metric tons
             }
         };
 
@@ -346,7 +356,10 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
             if (!forceSpeak && nowSec - (npc.lastSpokeTime || -99) < 24.0) return;
 
             const report = getClosestDisasterReport(npc.x, npc.z);
-            triggerNPCSpeech(npc.name, npc.role, report.speechText, npc, forceSpeak);
+            const speechLine = ('vType' in npc && npc.vType === 'GARBAGE_TRUCK')
+                ? `Keeping Griffin Rock spotless on our sanitation route! Also heads up: ${report.speechText}`
+                : report.speechText;
+            triggerNPCSpeech(npc.name, npc.role, speechLine, npc, forceSpeak);
             npc.lastSpokeTime = nowSec;
             if ('waveTimer' in npc) npc.waveTimer = 4.5;
         }
@@ -558,6 +571,57 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
                 });
             }
 
+            // 2B. Spawn 6 Municipal & Recycling NPC Garbage Trucks across Griffin Rock's Road Network
+            const garbageTruckConfigs = [
+                { name: "Griffin Sanitation #1", role: "Town Recycling Crew", routeType: 'INNER_RING', theta: 0.35, dir: 1, laneOffset: 6.0, color: 0x16a34a, spd: 21.5 },
+                { name: "Griffin Sanitation #2", role: "Inner Loop Compactor", routeType: 'INNER_RING', theta: 3.55, dir: -1, laneOffset: -6.0, color: 0x0284c7, spd: 22.0 },
+                { name: "Harbor Eco-Hauler #3", role: "Coastal Sanitation", routeType: 'OUTER_RING', theta: 1.45, dir: 1, laneOffset: 6.5, color: 0x65a30d, spd: 25.0 },
+                { name: "West Tech Recycler #4", role: "Industrial Waste Crew", routeType: 'OUTER_RING', theta: 4.65, dir: -1, laneOffset: -6.5, color: 0x16a34a, spd: 25.5 },
+                { name: "Harbor-North Hauler #5", role: "Municipal Refuse Route", routeType: 'NS_HIGHWAY', progress: 420, dir: -1, laneOffset: 5.8, color: 0x0284c7, spd: 23.5 },
+                { name: "Cross-Island Recycler #6", role: "East-West Sanitation", routeType: 'EW_HIGHWAY', progress: -420, dir: 1, laneOffset: 5.8, color: 0x15803d, spd: 23.5 }
+            ];
+            garbageTruckConfigs.forEach((gc, idx) => {
+                const meshData = createCivilianVehicleMesh('GARBAGE_TRUCK', gc.color);
+                const targetScene = scene || (typeof window !== "undefined" ? window.scene : null);
+                if (targetScene) targetScene.add(meshData.root);
+                const spec = CIVILIAN_VEHICLE_SPECS.GARBAGE_TRUCK;
+                vehicleNPCs.push({
+                    isVehicle: true,
+                    name: gc.name,
+                    role: gc.role,
+                    group: meshData.root,
+                    vType: 'GARBAGE_TRUCK',
+                    mass: spec.mass,
+                    halfWidth: spec.halfWidth,
+                    halfLength: spec.halfLength,
+                    routeType: gc.routeType,
+                    theta: gc.theta,
+                    progress: gc.progress,
+                    dir: gc.dir,
+                    laneOffset: gc.laneOffset,
+                    baseLaneOffset: gc.laneOffset,
+                    speed: gc.spd,
+                    cruiseSpeed: gc.spd,
+                    currentSpeed: gc.spd,
+                    targetSpeed: gc.spd,
+                    isBraking: false,
+                    stoppedTimer: 0,
+                    honkCooldown: 0,
+                    sanitationTimer: 0,
+                    sanitationCooldown: 12 + idx * 6.5,
+                    x: 0, y: 4, z: 0,
+                    heading: 0,
+                    voicePitch: 0.88 + (idx % 3) * 0.05,
+                    lastSpokeTime: -99,
+                    root: meshData.root,
+                    wheels: meshData.wheels,
+                    headlights: meshData.headlights,
+                    taillights: meshData.taillights,
+                    beamGroup: meshData.beamGroup,
+                    strobes: meshData.strobes
+                });
+            });
+
             // Sync NPC headlights with initial active weather mode
             const curMode = (WEATHER_MODES && WEATHER_MODES[currentWeatherIdx]) || (WEATHER_MODES && WEATHER_MODES[0]) || { headlightIntensity: 0 };
             setCivilianVehicleHeadlights(curMode.headlightIntensity > 0);
@@ -688,10 +752,31 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
                 const isSirenOn = !!(player.sirenActive || player.boostTimer > 0);
                 const inSirenRange = isSirenOn && distToPlayer < 95.0;
 
-                // When siren sounds, vehicles steer toward the outer road shoulder
+                // When siren sounds (or Garbage Truck makes a curbside collection stop), vehicles steer toward the outer road shoulder
+                let isSanitationStopping = false;
+                if (v.vType === 'GARBAGE_TRUCK') {
+                    if (v.strobes && v.strobes.length > 0 && v.root.visible) {
+                        const flashOn = Math.floor(now / 220 + i) % 2 === 0;
+                        v.strobes.forEach((st, sIdx) => {
+                            st.scale.setScalar((sIdx % 2 === 0 ? flashOn : !flashOn) ? 1.28 : 0.82);
+                        });
+                    }
+                    if ((v.sanitationTimer || 0) > 0) {
+                        v.sanitationTimer = Math.max(0, (v.sanitationTimer || 0) - dt);
+                        isSanitationStopping = true;
+                    } else {
+                        v.sanitationCooldown = (v.sanitationCooldown ?? 18) - dt;
+                        if (v.sanitationCooldown <= 0 && !inSirenRange) {
+                            v.sanitationTimer = 3.6;
+                            v.sanitationCooldown = 26 + (i % 4) * 7;
+                            isSanitationStopping = true;
+                        }
+                    }
+                }
                 const baseOffset = v.baseLaneOffset || v.laneOffset;
-                const shoulderOffset = baseOffset > 0 ? baseOffset + 3.2 : baseOffset - 3.2;
-                const targetOffset = inSirenRange ? shoulderOffset : baseOffset;
+                const pullOutAmt = isSanitationStopping ? 2.8 : 3.2;
+                const shoulderOffset = baseOffset > 0 ? baseOffset + pullOutAmt : baseOffset - pullOutAmt;
+                const targetOffset = (inSirenRange || isSanitationStopping) ? shoulderOffset : baseOffset;
                 v.laneOffset = THREE.MathUtils.lerp(v.laneOffset, targetOffset, Math.min(1.0, dt * 2.5));
 
                 // FORWARD FOLLOW-DISTANCE & OBSTACLE DETECTION (Other vehicles, traffic queue, or player in lane)
@@ -780,6 +865,9 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
                 if (inSirenRange) {
                     const sirenFactor = distToPlayer < 70.0 ? 0.0 : 0.35;
                     targetFactor = Math.min(targetFactor, sirenFactor);
+                }
+                if (isSanitationStopping) {
+                    targetFactor = 0.0;
                 }
 
                 const baseSpd = v.cruiseSpeed || v.speed || 24;

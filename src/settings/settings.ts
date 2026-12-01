@@ -13,6 +13,8 @@ export interface AudioSettings {
     muted: boolean;
 }
 
+export type SeasonalThemeSetting = 'auto' | 'winter' | 'summer';
+
 export interface GraphicsSettings {
     preset: string;
     shadows: string;
@@ -20,6 +22,7 @@ export interface GraphicsSettings {
     drawDistance: string;
     resolution: string;
     autoFpsGovernor: boolean;
+    seasonalTheme?: SeasonalThemeSetting;
 }
 
 export interface ControlBindings {
@@ -71,7 +74,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
         outlines: true,
         drawDistance: 'high', // 'low' (1300) | 'medium' (1800) | 'high' (2400)
         resolution: 'high', // 'ultralow' (0.75x) | 'low' (1x) | 'medium' (1.35x) | 'high' (2x)
-        autoFpsGovernor: true
+        autoFpsGovernor: true,
+        seasonalTheme: 'auto'
     },
     controls: {
         forward: ['KeyW', 'ArrowUp'],
@@ -131,6 +135,13 @@ export function loadGameSettings(): GameSettings {
 
 export let gameSettings: GameSettings = loadGameSettings();
 export let activeRebindAction: string | null = null;
+
+export function isWinterSeasonActive(): boolean {
+    const theme = gameSettings?.graphics?.seasonalTheme || 'auto';
+    if (theme === 'winter') return true;
+    if (theme === 'summer') return false;
+    return new Date().getMonth() === 11;
+}
 
 export function setActiveRebindAction(action: string | null) {
     activeRebindAction = action;

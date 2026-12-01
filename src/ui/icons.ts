@@ -749,6 +749,34 @@ export const SVG_ICONS: Record<string, string> = {
                 <path d="M4 27V15C4 8.4 9.4 3 16 3C22.6 3 28 8.4 28 15V27H4Z" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
                 <path d="M8.5 27V16C8.5 11.6 11.9 8 16 8C20.1 8 23.5 11.6 23.5 16V27" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
                 <path d="M12.5 27L14.5 17M19.5 27L17.5 17M12.5 24H19.5M13.5 20.5H18.5" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>`,
+            WEATHER_SNOW: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M16 3V29M3 16H29M6.8 6.8L25.2 25.2M25.2 6.8L6.8 25.2" stroke="#bae6fd" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M13 6L16 9L19 6M13 26L16 23L19 26M6 13L9 16L6 19M26 13L23 16L26 19" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="16" cy="16" r="3.2" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+            </svg>`,
+            RECYCLE_CENTER: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M16 4L21.5 13H10.5L16 4Z" fill="#84cc16" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M26.5 22L21 13.5L16.5 21.5L26.5 22Z" fill="#22c55e" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M5.5 22L15.5 21.5L11 13.5L5.5 22Z" fill="#4ade80" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="16" cy="17.5" r="3" fill="#facc15" stroke="#0f172a" stroke-width="1.4"/>
+            </svg>`,
+            TRAIN_PASSENGER: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="9" width="24" height="14" rx="4" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+                <rect x="7" y="12" width="7" height="5" rx="1.2" fill="#38bdf8"/>
+                <rect x="18" y="12" width="7" height="5" rx="1.2" fill="#38bdf8"/>
+                <path d="M4 19.5H28" stroke="#1d4ed8" stroke-width="2"/>
+                <circle cx="10" cy="25" r="2.2" fill="#334155" stroke="#facc15" stroke-width="1.4"/>
+                <circle cx="22" cy="25" r="2.2" fill="#334155" stroke="#facc15" stroke-width="1.4"/>
+            </svg>`,
+            WINTER_TREE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="13.5" y="24" width="5" height="5" rx="1" fill="#78350f" stroke="#0f172a" stroke-width="1.4"/>
+                <path d="M16 5L25 16H7L16 5Z" fill="#16a34a" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M16 11L27 24H5L16 11Z" fill="#15803d" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="16" cy="4.5" r="2.5" fill="#facc15" stroke="#b45309" stroke-width="1.2"/>
+                <circle cx="13" cy="18" r="1.4" fill="#ef4444"/>
+                <circle cx="19" cy="20" r="1.4" fill="#38bdf8"/>
+                <circle cx="16" cy="14" r="1.3" fill="#facc15"/>
             </svg>`
         };
 

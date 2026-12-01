@@ -1,16 +1,19 @@
-// Griffin Rock Interactive Commercial Recycling Dumpsters & Salvage Hopper Dump Mechanic
+// Griffin Rock Interactive Commercial Recycling Dumpsters, Curbside Trash Cans & Salvage Hopper Mechanic
 import * as THREE from 'three';
 import type { ColliderItem, PlayerState } from '../types/game.js';
-import { getSurfaceHeight } from './terrain.js';
+import { getSurfaceHeight, getTerrainHeight, isPointOnRoad, isPointInWater } from './terrain.js';
+import { isPointNearAnyRailway } from './railway.js';
 import { toonGrad3, toonGrad4, matDarkSteel, matChrome, matInkOutline } from '../rendering/materials.js';
 import { player, botRigs, worldColliders, registerCullableObject, worldState } from '../state/gameState.js';
 import { sfx } from '../audio/soundFX.js';
 import { showToast, triggerNPCSpeech, type SpeechTarget } from '../ui/dialogs.js';
 import { progression, saveProgression } from '../progression/progression.js';
 import { spawnBurstParticles, spawnSparkleGlints } from './emergencies.js';
-import { createDumpsterMesh } from './propModels.js';
+import { createDumpsterMesh, createTrashCanMesh } from './propModels.js';
 
-export { createDumpsterMesh };
+export { createDumpsterMesh, createTrashCanMesh };
+
+export const MAX_SALVAGE_HOPPER_LOAD = 8;
 
 export interface DumpsterInstance {
     id: number;
@@ -29,9 +32,13 @@ export interface DumpsterInstance {
     refillTimer: number;
     origPos: THREE.Vector3;
     origRotY: number;
+    isTrashCan?: boolean;
+    tipped?: boolean;
+    tipAngle?: number;
 }
 
 export const activeDumpsters: DumpsterInstance[] = [];
+export const activeTrashCans: DumpsterInstance[] = [];
 
 // ---------------------------------------------------------------------
 // Dumpster Locations across Griffin Rock
@@ -48,14 +55,86 @@ export const DUMPSTER_LOCATIONS = [
     { name: "Town Hall Municipal Service Bay", x: 38.0, z: 125.0, rotY: 1.57 },
     { name: "Central Railway Freight Depot", x: 742.0, z: -98.0, rotY: -0.25 },
     { name: "Wayward Causeway Coastal Turnout", x: 1425.0, z: 515.0, rotY: 0.95 },
-    { name: "East Lighthouse Lookout Shed", x: 1175.0, z: -78.0, rotY: -1.35 }
+    { name: "East Lighthouse Lookout Shed", x: 1175.0, z: -78.0, rotY: -1.35 },
+    { name: "Refuse Center North Sorting Bay", x: 462.0, z: 274.0, rotY: 0.35 },
+    { name: "Refuse Center South Compactor Bay", x: 508.0, z: 274.0, rotY: -0.35 }
 ];
+
+// Curated Curbside & Plaza Trash Cans across Griffin Rock (validated strictly off all roads & railway tracks!)
+export const TRASH_CAN_CANDIDATES = [
+    { name: "HQ Forecourt Sidewalk Bin", x: -24.0, z: -38.0, isRecycle: true },
+    { name: "Griffin Diner Patio Bin", x: 62.0, z: -22.0, isRecycle: false },
+    { name: "Griffin Diner East Recycle Bin", x: 94.0, z: -18.0, isRecycle: true },
+    { name: "Hospital ER Walkway Bin", x: 118.0, z: -62.0, isRecycle: true },
+    { name: "Town Plaza North-West Bin", x: -34.0, z: 58.0, isRecycle: false },
+    { name: "Town Plaza North-East Recycle", x: 34.0, z: 58.0, isRecycle: true },
+    { name: "Town Plaza Park South-West Bin", x: -78.0, z: 96.0, isRecycle: false },
+    { name: "Town Plaza Park South-East Bin", x: 32.0, z: 108.0, isRecycle: true },
+    { name: "Robo-Wash Waiting Pad Bin", x: -108.0, z: -18.0, isRecycle: false },
+    { name: "Catapult Overlook Bin", x: 52.0, z: -42.0, isRecycle: true },
+    { name: "South Harbor West Quay Bin", x: -42.0, z: 1096.0, isRecycle: false },
+    { name: "South Harbor East Quay Recycle", x: 42.0, z: 1096.0, isRecycle: true },
+    { name: "Harbor Crane Overlook Bin", x: -84.0, z: 1136.0, isRecycle: false },
+    { name: "Harbor Container Office Recycle", x: 84.0, z: 1136.0, isRecycle: true },
+    { name: "Sunny Sands Entrance Bin", x: -795.0, z: 785.0, isRecycle: false },
+    { name: "Sunny Sands Ferris Promenade Recycle", x: -848.0, z: 805.0, isRecycle: true },
+    { name: "West Tech Dome Courtyard Bin", x: -1145.0, z: 52.0, isRecycle: true },
+    { name: "West Tech Village North Bin", x: -1140.0, z: -52.0, isRecycle: false },
+    { name: "Testing Yard Spectator Bin", x: -1205.0, z: 48.0, isRecycle: true },
+    { name: "North Observatory Steps Bin", x: -28.0, z: -1142.0, isRecycle: false },
+    { name: "North Observatory East Recycle", x: 28.0, z: -1142.0, isRecycle: true },
+    { name: "Dino Ridge Visitor Plaza Bin", x: -724.0, z: -720.0, isRecycle: false },
+    { name: "Dino Ridge Overlook Recycle", x: -776.0, z: -718.0, isRecycle: true },
+    { name: "East Lighthouse Terrace Bin", x: 1296.0, z: 82.0, isRecycle: true },
+    { name: "Sky Array Trailhead Bin", x: 745.0, z: -762.0, isRecycle: false },
+    { name: "Wayward Ruins Plaza Recycle", x: 1934.0, z: 566.0, isRecycle: true },
+    { name: "Refuse Center Gatehouse Bin", x: 452.0, z: 326.0, isRecycle: false },
+    { name: "Refuse Center Office Recycle", x: 518.0, z: 326.0, isRecycle: true }
+];
+
+export function isSafeTrashCanSpot(x: number, z: number): boolean {
+    if (isPointInWater(x, z)) return false;
+    if (getTerrainHeight(x, z) < 1.6) return false;
+    if (isPointOnRoad(x, z)) return false;
+    if (isPointNearAnyRailway(x, z, 15.5)) return false;
+    // Check 8 perimeter points at 4.6m radius so the bin sits well back from asphalt curbs & rail ballast
+    for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2;
+        const sx = x + Math.cos(ang) * 4.6;
+        const sz = z + Math.sin(ang) * 4.6;
+        if (isPointOnRoad(sx, sz) || isPointInWater(sx, sz)) return false;
+    }
+    for (let i = 0; i < worldColliders.length; i++) {
+        const c = worldColliders[i];
+        const minClear = (c.r || 2.0) + 2.2;
+        if (Math.hypot(x - c.x, z - c.z) < minClear) return false;
+    }
+    return true;
+}
+
+export function resolveSafeCurbsideSpot(rawX: number, rawZ: number): { x: number; z: number } | null {
+    if (isSafeTrashCanSpot(rawX, rawZ)) return { x: rawX, z: rawZ };
+    const radii = [4, 8, 12, 16, 22, 28, 36];
+    for (let ri = 0; ri < radii.length; ri++) {
+        const rad = radii[ri];
+        for (let ai = 0; ai < 16; ai++) {
+            const ang = (ai / 16) * Math.PI * 2;
+            const cx = rawX + Math.cos(ang) * rad;
+            const cz = rawZ + Math.sin(ang) * rad;
+            if (isSafeTrashCanSpot(cx, cz)) {
+                return { x: Math.round(cx * 10) / 10, z: Math.round(cz * 10) / 10 };
+            }
+        }
+    }
+    return null;
+}
 
 export function initDumpsters(scene?: THREE.Scene | null) {
     const s = scene || (typeof window !== 'undefined' ? window.scene : null);
     if (!s) return;
 
     activeDumpsters.length = 0;
+    activeTrashCans.length = 0;
 
     DUMPSTER_LOCATIONS.forEach((loc, idx) => {
         const { root, bodyMesh, lidGroup, trashGroup } = createDumpsterMesh();
@@ -82,7 +161,8 @@ export function initDumpsters(scene?: THREE.Scene | null) {
             emptied: false,
             refillTimer: 0,
             origPos: new THREE.Vector3(loc.x, gy, loc.z),
-            origRotY: loc.rotY
+            origRotY: loc.rotY,
+            isTrashCan: false
         };
 
         // Solid physical obstacle: bots collide with dumpsters and cannot drive through them!
@@ -100,6 +180,43 @@ export function initDumpsters(scene?: THREE.Scene | null) {
         activeDumpsters.push(dumpsterObj);
     });
 
+    // Spawn validated off-road, off-track Trash Cans across Griffin Rock!
+    TRASH_CAN_CANDIDATES.forEach((cand, idx) => {
+        const safe = resolveSafeCurbsideSpot(cand.x, cand.z);
+        if (!safe) return;
+        const { root, bodyMesh, lidGroup, trashGroup } = createTrashCanMesh(cand.isRecycle);
+        const gy = getSurfaceHeight(safe.x, safe.z);
+        const rotY = (idx * 1.17) % (Math.PI * 2);
+        root.position.set(safe.x, gy, safe.z);
+        root.rotation.y = rotY;
+
+        s.add(root);
+        registerCullableObject(root, safe.x, gy + 0.8, safe.z, 6.0);
+
+        const canObj: DumpsterInstance = {
+            id: 1000 + idx,
+            name: cand.name,
+            x: safe.x,
+            y: gy,
+            z: safe.z,
+            rotY,
+            mesh: root,
+            bodyMesh,
+            lidGroup,
+            trashGroup,
+            collider: null,
+            isBeingDumped: false,
+            emptied: false,
+            refillTimer: 0,
+            origPos: new THREE.Vector3(safe.x, gy, safe.z),
+            origRotY: rotY,
+            isTrashCan: true,
+            tipped: false,
+            tipAngle: 0
+        };
+        activeTrashCans.push(canObj);
+    });
+
     if (typeof window !== 'undefined') {
         window.activeDumpsters = activeDumpsters;
         window.getNearestDumpster = getNearestDumpster;
@@ -108,47 +225,70 @@ export function initDumpsters(scene?: THREE.Scene | null) {
 }
 
 // ---------------------------------------------------------------------
-// Salvage Dumpster Detection & Hopper Dump Interaction
+// Salvage Dumpster & Trash Can Detection & Hopper Dump Interaction
 // ---------------------------------------------------------------------
 
 export function getNearestDumpster(playerRef: PlayerState | null, maxDist = 8.5): DumpsterInstance | null {
     if (!playerRef || !playerRef.pos) return null;
     let closest: DumpsterInstance | null = null;
-    let closestDist = maxDist;
+    let closestScore = Infinity;
 
     for (let i = 0; i < activeDumpsters.length; i++) {
         const d = activeDumpsters[i];
         if (d.isBeingDumped) continue;
         const dist = Math.hypot(playerRef.pos.x - d.x, playerRef.pos.z - d.z);
-        if (dist < closestDist) {
-            closestDist = dist;
-            closest = d;
+        if (dist < maxDist) {
+            const score = dist + (d.emptied ? 4.0 : 0);
+            if (score < closestScore) {
+                closestScore = score;
+                closest = d;
+            }
+        }
+    }
+
+    const canMaxDist = Math.min(maxDist, 7.2);
+    for (let i = 0; i < activeTrashCans.length; i++) {
+        const c = activeTrashCans[i];
+        if (c.isBeingDumped) continue;
+        const dist = Math.hypot(playerRef.pos.x - c.x, playerRef.pos.z - c.z);
+        if (dist < canMaxDist) {
+            const score = dist + (c.emptied ? 4.0 : 0);
+            if (score < closestScore) {
+                closestScore = score;
+                closest = c;
+            }
         }
     }
     return closest;
 }
 
 export function isDumpsterNearPlayer(playerRef: PlayerState | null, threshold = 8.5): boolean {
-    if (worldState.activeArea === 'UNDERGROUND') return false;
+    if (worldState.activeArea !== 'SURFACE') return false;
     return getNearestDumpster(playerRef, threshold) !== null;
 }
 
 export function triggerDumpsterHopperDump(playerRef: PlayerState | null): boolean {
     if (!playerRef || playerRef.botType !== 'SALVAGE') return false;
-    if (playerRef.dumpsterTimer > 0) return false;
+    if (playerRef.dumpsterTimer > 0 || (playerRef.refuseDumpTimer || 0) > 0) return false;
 
     const targetDumpster = getNearestDumpster(playerRef, 8.5);
     if (!targetDumpster || targetDumpster.isBeingDumped) return false;
 
     targetDumpster.isBeingDumped = true;
-    playerRef.dumpsterTimer = 2.4; // 2.4-second full theatrical hopper dump
+    targetDumpster.tipped = false;
+    targetDumpster.tipAngle = 0;
+    const isCan = Boolean(targetDumpster.isTrashCan);
+    playerRef.dumpsterTimer = isCan ? 1.55 : 2.4;
     playerRef.activeDumpster = targetDumpster;
     playerRef.speed = 0; // Lock vehicle during lifting
 
     // Sound: Hydraulic arm lift whirr & motor engage
     sfx.playTransform(false);
 
-    showToast("GRIPPING DUMPSTER", "Salvage lifting dumpster into compactor hopper!");
+    showToast(
+        isCan ? "GRIPPING TRASH CAN" : "GRIPPING DUMPSTER",
+        isCan ? "Salvage tipping curbside trash can into hopper!" : "Salvage lifting dumpster into compactor hopper!"
+    );
     return true;
 }
 
@@ -156,7 +296,8 @@ export function triggerDumpsterHopperDump(playerRef: PlayerState | null): boolea
 // Animation Loop: Lift, Tip, Spill Recyclable Scrap & Lower Back Down
 // ---------------------------------------------------------------------
 export function updateDumpsters(dt: number, now: number) {
-    // 1. Refill emptied dumpsters periodically (every 45s)
+    void now;
+    // 1. Refill emptied dumpsters & trash cans periodically
     for (let i = 0; i < activeDumpsters.length; i++) {
         const d = activeDumpsters[i];
         if (d.emptied && !d.isBeingDumped) {
@@ -168,14 +309,51 @@ export function updateDumpsters(dt: number, now: number) {
             }
         }
     }
+    for (let i = 0; i < activeTrashCans.length; i++) {
+        const c = activeTrashCans[i];
+        if (c.isBeingDumped) continue;
 
-    // 2. Active Salvage Dumpster Hopper Dump Sequence
+        // Playful knock-over if clipped at speed by a bot/vehicle
+        const dist = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
+        if (!c.tipped && dist < 2.15 && Math.abs(player.speed) > 12.0 && player.dumpsterTimer <= 0) {
+            c.tipped = true;
+            c.tipAngle = 1.38;
+            c.refillTimer = 0;
+            c.mesh.rotation.y = player.heading;
+            sfx.playConeKnock();
+            spawnBurstParticles(c.x, c.y + 1.0, c.z, 0x94a3b8, 8, 1.0);
+        }
+        if (c.tipped) {
+            c.mesh.rotation.x = THREE.MathUtils.lerp(c.mesh.rotation.x, c.tipAngle || 1.38, Math.min(1, dt * 10));
+            c.lidGroup.rotation.x = -0.85;
+            c.refillTimer += dt;
+            if (c.refillTimer > 25.0) {
+                c.tipped = false;
+                c.tipAngle = 0;
+                c.emptied = false;
+                c.refillTimer = 0;
+                c.mesh.rotation.set(0, c.origRotY, 0);
+                c.lidGroup.rotation.x = 0;
+                c.trashGroup.visible = true;
+            }
+        } else if (c.emptied) {
+            c.refillTimer += dt;
+            if (c.refillTimer > 35.0) {
+                c.emptied = false;
+                c.refillTimer = 0;
+                c.trashGroup.visible = true;
+            }
+        }
+    }
+
+    // 2. Active Salvage Dumpster / Trash Can Hopper Dump Sequence
     if (player.dumpsterTimer > 0 && player.activeDumpster) {
         player.dumpsterTimer = Math.max(0, player.dumpsterTimer - dt);
         player.speed = 0; // Hold vehicle stationary while lifting
 
         const d = player.activeDumpster as DumpsterInstance;
-        const totalDuration = 2.4;
+        const isCan = Boolean(d.isTrashCan);
+        const totalDuration = isCan ? 1.55 : 2.4;
         const progress = 1.0 - (player.dumpsterTimer / totalDuration); // 0.0 to 1.0
 
         const salvageRig = botRigs?.SALVAGE;
@@ -189,14 +367,11 @@ export function updateDumpsters(dt: number, now: number) {
         const loaderArms = salvageRig?.salvageLoaderArms as THREE.Object3D | undefined;
         if (loaderArms) {
             if (progress < 0.40) {
-                // Arms raising forward & up
                 const armPhase = progress / 0.40;
                 loaderArms.rotation.x = -armPhase * Math.PI * 0.72;
             } else if (progress < 0.68) {
-                // Arms tipped back over hopper
                 loaderArms.rotation.x = -Math.PI * 0.72;
             } else {
-                // Arms lowering back down
                 const armPhase = (progress - 0.68) / 0.32;
                 loaderArms.rotation.x = -(1.0 - armPhase) * Math.PI * 0.72;
             }
@@ -207,8 +382,7 @@ export function updateDumpsters(dt: number, now: number) {
             const p1 = progress / 0.38;
             const easeLift = Math.sin(p1 * Math.PI * 0.5);
 
-            // Arc from ground up in front of Salvage
-            const forwardOffset = THREE.MathUtils.lerp(3.6, 0.4, easeLift);
+            const forwardOffset = THREE.MathUtils.lerp(isCan ? 2.9 : 3.6, 0.4, easeLift);
             const liftY = THREE.MathUtils.lerp(d.origPos.y, player.pos.y + 4.8, easeLift);
 
             d.mesh.position.set(
@@ -217,16 +391,16 @@ export function updateDumpsters(dt: number, now: number) {
                 player.pos.z + cosH * forwardOffset
             );
             d.mesh.rotation.y = player.heading;
-            d.mesh.rotation.x = easeLift * 0.52; // initial tilt
+            d.mesh.rotation.x = easeLift * 0.52;
             d.lidGroup.rotation.x = 0;
 
         } else if (progress < 0.68) {
             // PHASE 2: TIPPING OVER HOPPER & DUMPING TRASH
             const p2 = (progress - 0.38) / 0.30;
-            const tipAngle = 0.52 + Math.sin(p2 * Math.PI) * 1.75; // tips up to ~135° upside down over hopper
+            const tipAngle = 0.52 + Math.sin(p2 * Math.PI) * 1.75;
 
             const hopperOffset = isVeh ? -0.8 : -0.2;
-            const hopperY = player.pos.y + 4.6 + Math.sin(p2 * Math.PI * 2) * 0.15; // shake effect!
+            const hopperY = player.pos.y + 4.6 + Math.sin(p2 * Math.PI * 2) * 0.15;
 
             d.mesh.position.set(
                 player.pos.x + sinH * hopperOffset,
@@ -258,11 +432,11 @@ export function updateDumpsters(dt: number, now: number) {
             d.trashGroup.visible = false;
 
         } else {
-            // PHASE 3: LOWERING DUMPSTER BACK TO GROUND
+            // PHASE 3: LOWERING CONTAINER BACK TO GROUND
             const p3 = (progress - 0.68) / 0.32;
             const easeLower = Math.cos(p3 * Math.PI * 0.5);
 
-            const forwardOffset = THREE.MathUtils.lerp(3.6, 0.4, easeLower);
+            const forwardOffset = THREE.MathUtils.lerp(isCan ? 2.9 : 3.6, 0.4, easeLower);
             const lowerY = THREE.MathUtils.lerp(d.origPos.y, player.pos.y + 4.8, easeLower);
 
             d.mesh.position.set(
@@ -273,11 +447,10 @@ export function updateDumpsters(dt: number, now: number) {
             d.mesh.rotation.y = THREE.MathUtils.lerp(d.origRotY, player.heading, easeLower);
             d.mesh.rotation.x = easeLower * 0.52;
 
-            // Lids snap shut on return
             d.lidGroup.rotation.x = THREE.MathUtils.lerp(0, -1.6, easeLower);
         }
 
-        // SEQUENCE FINISHED: DUMPSTER RESTORED & AWARDS GIVEN!
+        // SEQUENCE FINISHED: CONTAINER RESTORED & HOPPER LOAD UPDATED!
         if (progress >= 1.0) {
             d.mesh.position.copy(d.origPos);
             d.mesh.rotation.set(0, d.origRotY, 0);
@@ -294,28 +467,40 @@ export function updateDumpsters(dt: number, now: number) {
             player.dumpsterTimer = 0;
             player.activeDumpster = null;
 
-            // Clanking lid sound
             sfx.playDockClank();
             sfx.playRankUp();
 
-            // Awards
-            progression.heroPoints = (Number(progression.heroPoints) || 0) + 25;
-            progression.energonCollected = (Number(progression.energonCollected) || 0) + 15;
+            const loadGain = isCan ? 1 : 2;
+            const prevLoad = player.salvageHopperLoad || 0;
+            const nextLoad = Math.min(MAX_SALVAGE_HOPPER_LOAD, prevLoad + loadGain);
+            player.salvageHopperLoad = nextLoad;
+
+            const heroGain = isCan ? 15 : 25;
+            const energonGain = isCan ? 8 : 15;
+            progression.heroPoints = (Number(progression.heroPoints) || 0) + heroGain;
+            progression.energonCollected = (Number(progression.energonCollected) || 0) + energonGain;
+            progression.totalEnergonCubes = (Number(progression.totalEnergonCubes) || 0) + 1;
             saveProgression();
 
-            spawnBurstParticles(player.pos.x, player.pos.y + 2.5, player.pos.z, 0x84cc16, 26, 1.8);
-            spawnBurstParticles(player.pos.x, player.pos.y + 2.5, player.pos.z, 0xfacc15, 18, 1.6);
-            spawnSparkleGlints(player.pos.x, player.pos.y + 2.0, player.pos.z, 20);
+            spawnBurstParticles(player.pos.x, player.pos.y + 2.5, player.pos.z, 0x84cc16, 22, 1.8);
+            spawnBurstParticles(player.pos.x, player.pos.y + 2.5, player.pos.z, 0xfacc15, 16, 1.6);
+            spawnSparkleGlints(player.pos.x, player.pos.y + 2.0, player.pos.z, 16);
+
+            const fullHint = nextLoad >= MAX_SALVAGE_HOPPER_LOAD
+                ? "Hopper FULL! Haul to Griffin Rock Refuse Center!"
+                : `Hopper Load: ${nextLoad}/${MAX_SALVAGE_HOPPER_LOAD} • Dump at Refuse Center for bonus!`;
 
             showToast(
-                "HOPPER COMPACTOR DUMP",
-                "+25 Hero Pts • +15 Energon • Dumpster Emptied into Salvage's Hopper!"
+                isCan ? "TRASH CAN EMPTIED" : "HOPPER COMPACTOR DUMP",
+                `+${heroGain} Hero Pts • +${energonGain} Energon • ${fullHint}`
             );
 
             triggerNPCSpeech(
                 "SALVAGE",
                 "Recycling Hero",
-                "Clean, green, recycling machine! That dumpster is sorted and compacted!",
+                nextLoad >= MAX_SALVAGE_HOPPER_LOAD
+                    ? "Hopper's packed to the brim! Let's haul this load to the Griffin Rock Refuse Center!"
+                    : "Clean, green, recycling machine! Every scrap counts!",
                 player as unknown as SpeechTarget,
                 false
             );

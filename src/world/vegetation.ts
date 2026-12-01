@@ -6,6 +6,7 @@ import { isPointNearAnyRailway } from './railway.js';
 import { toonGrad3, toonGrad4, matInkOutline, OUTLINE_LAYER } from '../rendering/materials.js';
 import { freezeStaticHierarchy } from '../rendering/meshOptimizer.js';
 import { registerCullableObject, worldColliders, worldState } from '../state/gameState.js';
+import { isWinterSeasonActive } from '../settings/settings.js';
 import { sfx } from '../audio/soundFX.js';
 import { showToast } from '../ui/dialogs.js';
 import { progression, saveProgression } from '../progression/progression.js';
@@ -195,7 +196,14 @@ let lastColossalToastTime = 0;
             const mRoadT = Math.max(0, Math.min(1, ((x - (-619.3)) * (-200.7) + (z - (-1083.8)) * (-96.2)) / mLenSq));
             if (Math.hypot(x - (-619.3 + mRoadT * (-200.7)), z - (-1083.8 + mRoadT * (-96.2))) < 14.0) return true;
             if (Math.hypot(x + 820, z + 1180) < 55) return true;
-            // Clear trees, bushes, and rocks from ALL Griffin Rock Railway Loops, Mountain Spur & Central Station
+            // Griffin Rock Refuse & Recycling Center Yard & Access Road
+            if (Math.hypot(x - 485, z - 295) < 58) return true;
+            const refDx = 448.0 - 347.8;
+            const refDz = 295.0 - 211.5;
+            const refLenSq = refDx * refDx + refDz * refDz;
+            const refT = Math.max(0, Math.min(1, ((x - 347.8) * refDx + (z - 211.5) * refDz) / refLenSq));
+            if (Math.hypot(x - (347.8 + refT * refDx), z - (211.5 + refT * refDz)) < 16.0) return true;
+            // Clear trees, bushes, and rocks from ALL Griffin Rock Railway Loops, Mountain Spur & Stations
             if (isPointNearAnyRailway(x, z, 18.0)) return true;
             if (Math.hypot(x - 765, z - 75) < 35) return true; // Central Station Depot
             // Dedicated GroundBridge turnout staging bays
@@ -522,11 +530,41 @@ export function buildInstancedVegetation(scene?: THREE.Scene | null) {
     });
 
     sectorChunks = sectorBuckets;
+    syncVegetationSeason();
     if (typeof window !== 'undefined') {
         window.sectorChunks = sectorChunks;
         window.allTrees = allTrees;
         window.allRocks = allRocks;
         window.allBushes = allBushes;
+    }
+}
+
+export function syncVegetationSeason() {
+    const winter = isWinterSeasonActive();
+    const tmp = new THREE.Color();
+    const frostTint = new THREE.Color(0xdbeafe);
+
+    for (let bi = 0; bi < sectorChunks.length; bi++) {
+        const bucket = sectorChunks[bi];
+        for (let archIdx = 0; archIdx < bucket.treeTypes.length; archIdx++) {
+            const list = bucket.treeTypes[archIdx];
+            const meshes = bucket.treeMeshes[archIdx];
+            if (!meshes || !list || list.length === 0) continue;
+            for (let i = 0; i < list.length; i++) {
+                tmp.setHex(list[i].color);
+                if (winter) tmp.lerp(frostTint, 0.44);
+                meshes.iLeaves.setColorAt(i, tmp);
+            }
+            if (meshes.iLeaves.instanceColor) meshes.iLeaves.instanceColor.needsUpdate = true;
+        }
+        if (bucket.bushMeshes && bucket.bushes.length > 0) {
+            for (let i = 0; i < bucket.bushes.length; i++) {
+                tmp.setHex(bucket.bushes[i].color);
+                if (winter) tmp.lerp(frostTint, 0.52);
+                bucket.bushMeshes.iBushes.setColorAt(i, tmp);
+            }
+            if (bucket.bushMeshes.iBushes.instanceColor) bucket.bushMeshes.iBushes.instanceColor.needsUpdate = true;
+        }
     }
 }
 

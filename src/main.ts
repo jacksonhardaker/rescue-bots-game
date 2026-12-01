@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 // State & Core Systems
-import { player, buddyBot, botRigs, input } from './state/gameState.js';
+import { player, buddyBot, botRigs, input, vehicleNPCs } from './state/gameState.js';
 import { sfx } from './audio/soundFX.js';
-import { gameSettings, loadGameSettings, applyGameSettings } from './settings/settings.js';
+import { gameSettings, loadGameSettings, applyGameSettings, isWinterSeasonActive } from './settings/settings.js';
 import { progression, loadProgression, saveProgression } from './progression/progression.js';
 import { SVG_ICONS } from './ui/icons.js';
 
@@ -17,11 +17,14 @@ import * as textures from './rendering/textures.js';
 import { getTerrainHeight, getSurfaceHeight } from './world/terrain.js';
 import { buildTerrainMesh } from './world/terrainMesh.js';
 import { initRoads } from './world/roads.js';
-import { initRailway } from './world/railway.js';
+import { initRailway, RAIL_STATIONS } from './world/railway.js';
 import { initBuildings } from './world/buildings.js';
 import { buildInstancedVegetation } from './world/vegetation.js';
 import { initProps } from './world/props.js';
-import { initDumpsters } from './world/dumpsters.js';
+import { initDumpsters, activeTrashCans } from './world/dumpsters.js';
+import { initRefuseCenter, REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from './world/refuseCenter.js';
+import { initTrainPassengers, getCarriedTrainPassengerCount } from './world/trainPassengers.js';
+import { initSeasonalWorld, ICE_RINK_POS, XMAS_TREE_POS } from './world/seasonal.js';
 import { initWeather, WEATHER_MODES, cycleWeatherMode } from './world/weather.js';
 import { initUnderground } from './world/underground.js';
 import './world/space.js';
@@ -55,6 +58,7 @@ if (typeof window !== 'undefined') {
         buddyBot,
         botRigs,
         input,
+        vehicleNPCs,
         sfx,
         gameSettings,
         progression,
@@ -66,7 +70,14 @@ if (typeof window !== 'undefined') {
         syncSettingsUI,
         showToast,
         triggerNPCSpeech,
-        switchRescueBot
+        switchRescueBot,
+        RAIL_STATIONS,
+        REFUSE_CENTER_POS,
+        REFUSE_TIPPING_PAD,
+        ICE_RINK_POS,
+        XMAS_TREE_POS,
+        activeTrashCans,
+        getCarriedTrainPassengerCount
     });
 }
 
@@ -94,7 +105,9 @@ export function initGame() {
     initBuildings(scene);
     buildInstancedVegetation(scene);
     initProps(scene);
+    initRefuseCenter(scene);
     initDumpsters(scene);
+    initSeasonalWorld(scene);
     initWeather(scene);
     initUnderground(renderer ?? undefined, camera);
 
@@ -109,6 +122,7 @@ export function initGame() {
     initVisitingAutobots(scene);
     buildLivingWorldNPCs(scene);
     initSurfacePatients(scene);
+    initTrainPassengers(scene);
 
     // 6. Initialize UI & Event Handlers
     initHUDButtons();
@@ -121,9 +135,12 @@ export function initGame() {
     syncVisitingAutobotsVisibility();
     renderMinimap();
 
-    // 8. Apply Saved Weather
-    if (progression && progression.weatherMode && typeof cycleWeatherMode === 'function') {
-        cycleWeatherMode(progression.weatherMode, false);
+    // 8. Apply Saved Weather (Defaulting to gentle Winter Snowfall during December!)
+    if (progression && typeof cycleWeatherMode === 'function') {
+        const initialWeather = (isWinterSeasonActive() && (!progression.weatherMode || progression.weatherMode === 'SUNNY'))
+            ? 'SNOW'
+            : (progression.weatherMode || 'SUNNY');
+        cycleWeatherMode(initialWeather, false);
     }
 
     // 8B. Pre-warm Particle Pool & Compile WebGL Shaders at Startup (prevents mid-action shader stalls on iPad)

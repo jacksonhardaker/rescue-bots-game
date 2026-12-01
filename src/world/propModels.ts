@@ -208,6 +208,90 @@ export function createDumpsterMesh() {
     return { root, bodyMesh, lidGroup, trashGroup };
 }
 
+const matTrashSteel = new THREE.MeshToonMaterial({ color: 0x64748b, gradientMap: toonGrad3 });
+const matTrashRecycleBlue = new THREE.MeshToonMaterial({ color: 0x0284c7, gradientMap: toonGrad3 });
+const matTrashBand = new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: toonGrad3 });
+
+export function createTrashCanMesh(isRecycle = false) {
+    const root = new THREE.Group();
+    const bodyMat = isRecycle ? matTrashRecycleBlue : matTrashSteel;
+
+    const bodyGeo = new THREE.CylinderGeometry(0.60, 0.52, 1.38, 12);
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.position.y = 0.72;
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    root.add(bodyMesh);
+
+    const outline = new THREE.Mesh(bodyGeo, matInkOutline);
+    outline.position.y = 0.72;
+    outline.scale.set(1.07, 1.05, 1.07);
+    outline.userData.isOutline = true;
+    outline.layers.set(OUTLINE_LAYER);
+    root.add(outline);
+
+    // Base rim & top collar ring
+    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.56, 0.14, 12), matTrashBand);
+    baseRim.position.y = 0.08;
+    const topRim = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.62, 0.12, 12), matTrashBand);
+    topRim.position.y = 1.38;
+    root.add(baseRim, topRim);
+
+    // Side carry handles
+    [-0.62, 0.62].forEach(hx => {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.28), matDarkSteel);
+        handle.position.set(hx, 1.12, 0);
+        root.add(handle);
+    });
+
+    // Recycling / Municipal badge decal on front
+    const badge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.36, 0.08),
+        isRecycle ? matDumpsterDecal : matDumpsterStripe
+    );
+    badge.position.set(0, 0.82, 0.58);
+    badge.userData.noOutline = true;
+    root.add(badge);
+
+    // Hinged Dome Lid
+    const lidGroup = new THREE.Group();
+    lidGroup.position.set(0, 1.44, -0.56);
+
+    const domeGeo = new THREE.CylinderGeometry(0.42, 0.64, 0.26, 12);
+    const dome = new THREE.Mesh(domeGeo, isRecycle ? matDumpsterLid : matTrashBand);
+    dome.position.set(0, 0.12, 0.56);
+    dome.castShadow = true;
+
+    const domeOutline = new THREE.Mesh(domeGeo, matInkOutline);
+    domeOutline.position.set(0, 0.12, 0.56);
+    domeOutline.scale.set(1.07, 1.14, 1.07);
+    domeOutline.userData.isOutline = true;
+    domeOutline.layers.set(OUTLINE_LAYER);
+
+    const topHandle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.14), matDarkSteel);
+    topHandle.position.set(0, 0.28, 0.56);
+    lidGroup.add(dome, domeOutline, topHandle);
+    root.add(lidGroup);
+
+    // Crumpled trash / recyclables inside
+    const trashGroup = new THREE.Group();
+    trashGroup.position.set(0, 1.18, 0);
+    const itemColors = [0x38bdf8, 0xfacc15, 0xef4444, 0x84cc16, 0xf8fafc];
+    for (let i = 0; i < 5; i++) {
+        const item = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.18, 0),
+            new THREE.MeshBasicMaterial({ color: itemColors[i % itemColors.length] })
+        );
+        const ang = (i / 5) * Math.PI * 2;
+        item.position.set(Math.cos(ang) * 0.24, 0.08 + (i % 2) * 0.08, Math.sin(ang) * 0.24);
+        item.userData.noOutline = true;
+        trashGroup.add(item);
+    }
+    root.add(trashGroup);
+
+    return { root, bodyMesh, lidGroup, trashGroup };
+}
+
 // --- COLLECTIBLES: GOLDEN ENERGON CUBE & GOLDEN CREST ---
 const energonCoreGeo = new THREE.OctahedronGeometry(1.05, 0);
 const energonShellGeo = new THREE.BoxGeometry(1.75, 1.75, 1.75);

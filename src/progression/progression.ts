@@ -38,6 +38,8 @@ export interface ProgressionData {
     toreinbottoDocked: boolean;
     mainlandTunnelVisited: boolean;
     totalPatientsDelivered: number;
+    totalPassengersDelivered: number;
+    totalRefuseDumps: number;
     weatherMode: string;
     playerPosition: { x: number; y: number; z: number; heading: number } | null;
     completedMissions: number[];
@@ -118,6 +120,8 @@ export function createDefaultProgression(): ProgressionData {
         toreinbottoDocked: false,
         mainlandTunnelVisited: false,
         totalPatientsDelivered: 0,
+        totalPassengersDelivered: 0,
+        totalRefuseDumps: 0,
         weatherMode: 'SUNNY',
         playerPosition: null,
         completedMissions: [],
@@ -379,7 +383,8 @@ export function getHeroPoints(prog = progression) {
         + (Array.isArray(prog.jupiterMoonsVisited) ? prog.jupiterMoonsVisited.length * 3 : 0)
         + (prog.saturnRacesCompleted || 0) * 10;
     const hospitalPts = (prog.totalPatientsDelivered || 0) * 5;
-    return (prog.totalEnergonCubes || 0) + (prog.totalEmergenciesResolved || 0) * 3 + (prog.totalStuntsCompleted || 0) + landmarkPts + crestPts + allyPts + cavernLandmarkPts + cavernGemPts + sigmaPts + spacePts + moonPts + solarPts + hospitalPts;
+    const transitAndRecyclePts = (prog.totalPassengersDelivered || 0) * 4 + (prog.totalRefuseDumps || 0) * 6;
+    return (prog.totalEnergonCubes || 0) + (prog.totalEmergenciesResolved || 0) * 3 + (prog.totalStuntsCompleted || 0) + landmarkPts + crestPts + allyPts + cavernLandmarkPts + cavernGemPts + sigmaPts + spacePts + moonPts + solarPts + hospitalPts + transitAndRecyclePts;
 }
 
 export function getRescueStarRank(prog = progression) {

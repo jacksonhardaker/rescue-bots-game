@@ -1,7 +1,7 @@
 // Griffin Rock Island Railway Circuit & "The Griffin Rock Express" Train System
 import * as THREE from 'three';
 import { scene } from '../rendering/scene.js';
-import { getTerrainHeight, getSurfaceHeight, getRailwayRadius, isPointOnRoad, setRailwayBridgeHeightHook, RAILWAY_LOOP_RADIUS } from './terrain.js';
+import { getTerrainHeight, getSurfaceHeight, getRailwayRadius, isPointOnRoad, isPointInWater, setRailwayBridgeHeightHook, RAILWAY_LOOP_RADIUS } from './terrain.js';
 import { toonGrad3 } from '../rendering/materials.js';
 import { registerCullableObject, player } from '../state/gameState.js';
 import { mergeStaticMeshesInGroup, freezeStaticHierarchy } from '../rendering/meshOptimizer.js';
@@ -259,6 +259,25 @@ export interface NearestRailwayResult {
     heading: number;
     distanceToTrack: number;
 }
+
+export interface RailStationDef {
+    id: string;
+    name: string;
+    trackId: RailTrackId;
+    distOnTrack: number;
+    x: number;
+    y: number;
+    z: number;
+    heading: number;
+    platformWorldX: number;
+    platformWorldZ: number;
+    platformDeckY: number;
+    roofColor: number;
+    signColor: number;
+    group?: THREE.Group;
+}
+
+export const RAIL_STATIONS: RailStationDef[] = [];
 
 function computeSmoothedTrackElevations(
     rawPts: Array<{ x: number; z: number; dist: number }>,
@@ -685,9 +704,15 @@ export function findNearestRailwayPoint(wx: number, wz: number): NearestRailwayR
 }
 
 export function isPointNearAnyRailway(x: number, z: number, margin = 17.0): boolean {
-    // Also clear trees/rocks from the Mainland Tunnel Mountain Cliff massif
+    // Also clear trees/rocks from the Mainland Tunnel Mountain Cliff massif & all 5 Passenger Station Platforms
     if (Math.hypot(x - RAIL_TUNNEL_PORTAL_POS.x, z - RAIL_TUNNEL_PORTAL_POS.z) < 48.0) {
         return true;
+    }
+    for (let si = 0; si < RAIL_STATIONS.length; si++) {
+        const st = RAIL_STATIONS[si];
+        if (Math.hypot(x - st.platformWorldX, z - st.platformWorldZ) < 27.0) {
+            return true;
+        }
     }
     const marginSq = margin * margin;
     const trackIds = Object.keys(RAIL_TRACKS) as RailTrackId[];
@@ -841,20 +866,143 @@ export function buildRailTunnelPortal() {
             return crossingData;
         }
 
-        // Griffin Rock Central Passenger Railway Station (aligned cleanly beside & tangent to the East Railway spline!)
-        export function buildCentralRailwayStation() {
-            const nearest = findNearestRailwayPoint(765, 75);
-            const stPt = getTrackPointOnTrack(nearest.trackId, nearest.distOnTrack);
-            const stX = nearest.x;
-            const stZ = nearest.z;
-            const stY = Math.min(stPt.y, getSurfaceHeight(stX, stZ));
-            const { root: stationG } = buildCentralRailwayStationMesh();
-            stationG.position.set(stX, stY, stZ);
-            stationG.rotation.y = nearest.heading;
+        // Griffin Rock Passenger Railway Stations (mathematically aligned to the 44m chord on the CONVEX outer side of each loop so platforms NEVER overlap the track!)
+        function findClosestArcDistOnSingleTrack(trackId: RailTrackId, tx: number, tz: number): number {
+            const track = RAIL_TRACKS[trackId];
+            let bestDistSq = Infinity;
+            let bestArc = 0;
+            for (let i = 0; i < track.pts.length; i++) {
+                const p = track.pts[i];
+                const dSq = (p.x - tx) * (p.x - tx) + (p.z - tz) * (p.z - tz);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    bestArc = p.dist;
+                }
+            }
+            return bestArc;
+        }
 
-            scene.add(stationG);
-            registerCullableObject(stationG, stX, stY + 3, stZ, 45);
-            return stationG;
+        function computeAlignedStationPlacement(
+            id: string,
+            name: string,
+            trackId: RailTrackId,
+            targetX: number,
+            targetZ: number,
+            roofColor: number,
+            signColor: number
+        ): RailStationDef {
+            const track = RAIL_TRACKS[trackId];
+            const baseDist = findClosestArcDistOnSingleTrack(trackId, targetX, targetZ);
+            const searchOffsets = [0, 20, -20, 40, -40, 60, -60, 85, -85, 115, -115, 150, -150];
+
+            let chosenDist = baseDist;
+            let chosenHeading = 0;
+            let chosenMid = getTrackPointOnTrack(trackId, baseDist);
+
+            for (let si = 0; si < searchOffsets.length; si++) {
+                const candDist = ((baseDist + searchOffsets[si]) % track.totalDist + track.totalDist) % track.totalDist;
+                const pBack = getTrackPointOnTrack(trackId, candDist - 22);
+                const pMid = getTrackPointOnTrack(trackId, candDist);
+                const pFore = getTrackPointOnTrack(trackId, candDist + 22);
+
+                let heading = Math.atan2(pFore.x - pBack.x, pFore.z - pBack.z);
+                let rightX = Math.cos(heading);
+                let rightZ = -Math.sin(heading);
+
+                // Ensure local +X points toward the CONVEX (outer) side of the curve so the track curves AWAY from the platform ends!
+                const midChordX = 0.5 * (pBack.x + pFore.x);
+                const midChordZ = 0.5 * (pBack.z + pFore.z);
+                const bulge = (pMid.x - midChordX) * rightX + (pMid.z - midChordZ) * rightZ;
+                if (bulge < -0.02) {
+                    heading += Math.PI;
+                    rightX = -rightX;
+                    rightZ = -rightZ;
+                }
+
+                // Prefer ground-level segments (avoid high viaducts) & clear of switches
+                const terrH = getTerrainHeight(pMid.x, pMid.z);
+                const bridgeClearance = pMid.y - terrH;
+                const nearSwitch = RAIL_SWITCHES.some(sw => Math.hypot(pMid.x - sw.x, pMid.z - sw.z) < 55);
+
+                // Verify all 15 sample points across the 46m x 7.6m platform have >= 8.2m clearance from EVERY railway track & road!
+                const fwdX = Math.sin(heading);
+                const fwdZ = Math.cos(heading);
+                let valid = !nearSwitch && bridgeClearance < 2.6;
+                if (valid) {
+                    const zSamples = [-23, -11.5, 0, 11.5, 23];
+                    const xSamples = [8.8, 12.6, 16.4];
+                    for (let zi = 0; zi < zSamples.length && valid; zi++) {
+                        for (let xi = 0; xi < xSamples.length && valid; xi++) {
+                            const wx = pMid.x + rightX * xSamples[xi] + fwdX * zSamples[zi];
+                            const wz = pMid.z + rightZ * xSamples[xi] + fwdZ * zSamples[zi];
+                            if (isPointInWater(wx, wz)) {
+                                valid = false;
+                                break;
+                            }
+                            if (isPointOnRoad(wx, wz) && Math.hypot(wx - 765, wz - 75) > 36) {
+                                valid = false;
+                                break;
+                            }
+                            const nr = findNearestRailwayPoint(wx, wz);
+                            if (nr.distanceToTrack < 8.15) {
+                                valid = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (si === 0 || valid) {
+                    chosenDist = candDist;
+                    chosenHeading = heading;
+                    chosenMid = pMid;
+                    if (valid) break;
+                }
+            }
+
+            const rightX = Math.cos(chosenHeading);
+            const rightZ = -Math.sin(chosenHeading);
+            const stY = chosenMid.y - 0.12;
+            return {
+                id,
+                name,
+                trackId,
+                distOnTrack: chosenDist,
+                x: chosenMid.x,
+                y: stY,
+                z: chosenMid.z,
+                heading: chosenHeading,
+                platformWorldX: chosenMid.x + rightX * 12.2,
+                platformWorldZ: chosenMid.z + rightZ * 12.2,
+                platformDeckY: stY + 1.26,
+                roofColor,
+                signColor
+            };
+        }
+
+        export function buildPassengerRailwayStations() {
+            RAIL_STATIONS.length = 0;
+            const configs: Array<{ id: string; name: string; trackId: RailTrackId; tx: number; tz: number; roof: number; sign: number }> = [
+                { id: 'central', name: 'Griffin Central Station', trackId: 'MAIN_LOOP', tx: 765, tz: 95, roof: 0x166534, sign: 0x1e3a8a },
+                { id: 'town_west', name: 'Town West Station', trackId: 'TOWN_LOOP', tx: -265, tz: -235, roof: 0x1d4ed8, sign: 0x0f172a },
+                { id: 'south_harbor', name: 'South Harbor Station', trackId: 'HARBOR_LOOP', tx: -165, tz: 975, roof: 0x0f766e, sign: 0x1e3a8a },
+                { id: 'dino_volcano', name: 'Dino Ridge Station', trackId: 'VOLCANO_LOOP', tx: -565, tz: -785, roof: 0xc2410c, sign: 0x1e293b },
+                { id: 'sky_peak', name: 'Sky Peak Station', trackId: 'SKY_PEAK_LOOP', tx: 595, tz: -930, roof: 0x6d28d9, sign: 0x1e1b4b }
+            ];
+
+            configs.forEach((cfg) => {
+                const stDef = computeAlignedStationPlacement(cfg.id, cfg.name, cfg.trackId, cfg.tx, cfg.tz, cfg.roof, cfg.sign);
+                const { root: stationG } = buildCentralRailwayStationMesh(cfg.roof, cfg.sign);
+                stationG.position.set(stDef.x, stDef.y, stDef.z);
+                stationG.rotation.y = stDef.heading;
+                mergeStaticMeshesInGroup(stationG);
+                scene.add(stationG);
+                registerCullableObject(stationG, stDef.platformWorldX, stDef.y + 3, stDef.platformWorldZ, 52);
+                stDef.group = stationG;
+                RAIL_STATIONS.push(stDef);
+            });
+
+            return RAIL_STATIONS[0]?.group || null;
         }
 
         /***********************************************************************
@@ -1259,9 +1407,10 @@ function buildElevatedRailTrackAndBridges(track: RailTrackDef, railTex: THREE.Te
         // Suppress side guardrails near any switch junction, close to MAIN_LOOP, or on low-clearance road crossings (< 6.0m)
         // so barriers NEVER cross or visually break a highway!
         const nearAnySwitch = RAIL_SWITCHES.some((sw) => Math.hypot(mx - sw.x, mz - sw.z) < 42.0);
+        const nearAnyStation = RAIL_STATIONS.some((st) => Math.hypot(mx - st.x, mz - st.z) < 30.0);
         const nearMainLoop = track.id !== 'MAIN_LOOP' && Math.abs(Math.hypot(mx, mz) - getRailwayRadius(Math.atan2(mz, mx))) < 22.0;
         const lowRoadCrossing = clearance < 6.0 && onRoadCenter;
-        if (!nearAnySwitch && !nearMainLoop && !lowRoadCrossing) {
+        if (!nearAnySwitch && !nearAnyStation && !nearMainLoop && !lowRoadCrossing) {
             [-7.35, 7.35].forEach((sideX) => {
                 const gx = mx + Math.cos(heading) * sideX;
                 const gz = mz - Math.sin(heading) * sideX;
@@ -1298,6 +1447,9 @@ export function initRailway(scene?: THREE.Scene | null) {
     sharedRailTrackTexture = makeProceduralRailTrackTexture();
     const railTex = sharedRailTrackTexture;
     _railBridgeSpans.length = 0;
+
+    // Pre-build 5 aligned Passenger Stations BEFORE track bridge railings so stations suppress any adjacent bridge parapet!
+    centralStationGroup = buildPassengerRailwayStations();
 
     // Build ALL 5 Loops + Mainland Mountain Tunnel Spur with smoothed bridge elevations & automatic viaducts!
     const mainTrackGroup = buildElevatedRailTrackAndBridges(RAIL_TRACKS.MAIN_LOOP, railTex, 0.22);
@@ -1367,11 +1519,6 @@ export function initRailway(scene?: THREE.Scene | null) {
             mergeStaticMeshesInGroup(cr.group, (cr.lamps || []).map((l) => l.mesh));
         }
     });
-
-    centralStationGroup = buildCentralRailwayStation();
-    if (centralStationGroup) {
-        mergeStaticMeshesInGroup(centralStationGroup);
-    }
 
     buildRailTunnelPortal();
     buildIslandTrainSystem();

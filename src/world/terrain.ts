@@ -163,6 +163,13 @@ import type { RampItem } from "../types/game.js";
                 h = h * flatFactor + 11.5 * (1 - flatFactor);
             }
 
+            // 11. Flatten Griffin Rock Refuse & Recycling Center Terrace (around 485, 295)
+            const distRefuse = Math.hypot(x - 485, z - 295);
+            if (distRefuse < 135) {
+                const flatFactor = Math.max(0, Math.min(1, (distRefuse - 68) / 67));
+                h = h * flatFactor + 5.2 * (1 - flatFactor);
+            }
+
             // Carve Inner & Outer Ring Highways + North-South & East-West Arterials + Connecting Spurs
             const innerR = getInnerRoadRadius(theta);
             const outerR = getOuterRoadRadius(theta);
@@ -180,7 +187,14 @@ import type { RampItem } from "../types/game.js";
             const mProjZ = -1083.8 + mRoadT * (-96.2);
             const distMoroccoRoad = Math.hypot(x - mProjX, z - mProjZ);
 
-            const minRoadDist = Math.min(distInner, distOuter, distNS, distEW, distCausewayApproach, distLighthouseRoad, distMoroccoRoad);
+            // Refuse Center Access Road segment: connects Inner Ring at (347.8, 211.5) to Refuse Center Gate at (448, 295)
+            const rLenSq = 100.2 * 100.2 + 83.5 * 83.5;
+            const rRoadT = Math.max(0, Math.min(1, ((x - 347.8) * 100.2 + (z - 211.5) * 83.5) / rLenSq));
+            const rProjX = 347.8 + rRoadT * 100.2;
+            const rProjZ = 211.5 + rRoadT * 83.5;
+            const distRefuseRoad = Math.hypot(x - rProjX, z - rProjZ);
+
+            const minRoadDist = Math.min(distInner, distOuter, distNS, distEW, distCausewayApproach, distLighthouseRoad, distMoroccoRoad, distRefuseRoad);
 
             if (minRoadDist < 26) {
                 // Smooth wide shoulder embankment with gentle cosine transition
@@ -197,6 +211,8 @@ import type { RampItem } from "../types/game.js";
                     idealRoadH = THREE.MathUtils.lerp(idealRoadH, 14.5, smoothLT);
                 } else if (distMoroccoRoad < 26) {
                     idealRoadH = THREE.MathUtils.lerp(9.3, 11.5, mRoadT);
+                } else if (distRefuseRoad < 24) {
+                    idealRoadH = THREE.MathUtils.lerp(4.6, 5.2, rRoadT);
                 }
                 h = h * smoothBlend + idealRoadH * (1 - smoothBlend);
             }
@@ -440,6 +456,11 @@ import type { RampItem } from "../types/game.js";
             const mRoadT = Math.max(0, Math.min(1, ((x - (-619.3)) * (-200.7) + (z - (-1083.8)) * (-96.2)) / mLenSq));
             if (Math.hypot(x - (-619.3 + mRoadT * (-200.7)), z - (-1083.8 + mRoadT * (-96.2))) < 12.0) return true;
             if (Math.hypot(x + 820, z + 1180) < 55) return true;
+            // Griffin Rock Refuse & Recycling Center Yard & Access Road (347.8, 211.5 -> 448, 295)
+            const refLenSq = 100.2 * 100.2 + 83.5 * 83.5;
+            const refT = Math.max(0, Math.min(1, ((x - 347.8) * 100.2 + (z - 211.5) * 83.5) / refLenSq));
+            if (Math.hypot(x - (347.8 + refT * 100.2), z - (211.5 + refT * 83.5)) < 12.5) return true;
+            if (Math.abs(x - 485) < 46 && Math.abs(z - 295) < 42) return true;
             // Clear trees from Griffin Rock Railway Corridor & Central Station Platform
             const rTree = Math.hypot(x, z);
             const thetaTree = Math.atan2(z, x);
@@ -553,6 +574,7 @@ import type { RampItem } from "../types/game.js";
             if (Math.hypot(x - 36, z - (-45)) < 24) return "HQ LAUNCH CATAPULT";
             if (Math.hypot(x - (-92), z - (-15)) < 26) return "FIREHOUSE ROBO-WASH";
             if (Math.hypot(x - 96, z - (-86)) < 48) return "GRIFFIN ROCK GENERAL HOSPITAL";
+            if (Math.hypot(x - 485, z - 295) < 56) return "GRIFFIN ROCK REFUSE CENTER";
             if (Math.hypot(x - 78, z + 15) < 26) return "GRIFFIN ROCK DINER";
             if (Math.hypot(x - (-1110), z - (-42)) < 32) return "ENERGON TURBO-CHARGER";
             if (Math.hypot(x - (-1085), z - 62) < 28) return "WEST GROUNDBRIDGE";

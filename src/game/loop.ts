@@ -77,10 +77,13 @@ import { beacons, updateEmergentRescues, activeParticles } from '../world/emerge
 import { updateEnergonCubes, updateGoldenCrests, updateLandmarkDiscovery } from '../world/collectibles.js';
 import { updateVisitingAutobots } from '../world/allies.js';
 import { updatePatients } from '../world/patients.js';
+import { updateRefuseCenter } from '../world/refuseCenter.js';
+import { updateTrainPassengers } from '../world/trainPassengers.js';
+import { updateSeasonalWorld } from '../world/seasonal.js';
 import { updateMorBotBattle } from '../world/morbot.js';
 import { updateViewportCulling } from './culling.js';
 import { renderMinimap, renderTacticalMap } from '../ui/tacticalMap.js';
-import { WEATHER_MODES, currentWeatherIdx, rainSystem, volcanoEmberSystem, starField, auroraMesh, updateWeather } from '../world/weather.js';
+import { WEATHER_MODES, currentWeatherIdx, rainSystem, snowSystem, volcanoEmberSystem, starField, auroraMesh, updateWeather } from '../world/weather.js';
 import { waterMesh, shorelineFoamRing } from '../world/terrainMesh.js';
 import { sfx } from '../audio/soundFX.js';
 import { gameSettings } from '../settings/settings.js';
@@ -573,6 +576,25 @@ function updateSpeechBubbleProjection(dt: number) {
                     if (lightningFlashTimer <= 0 && WEATHER_MODES[currentWeatherIdx].id === 'RAIN') {
                         if (scene.background instanceof THREE.Color) scene.background.setHex(WEATHER_MODES[currentWeatherIdx].skyColor);
                         sunLight.intensity = WEATHER_MODES[currentWeatherIdx].sunIntensity;
+                    }
+                }
+            } else if (currentMode.id === 'SNOW') {
+                if (snowSystem && snowSystem.group) {
+                    snowSystem.group.position.set(player.pos.x, player.pos.y, player.pos.z);
+                    const flakes = snowSystem.flakes;
+                    const snowSec = now * 0.001;
+                    for (let i = 0; i < flakes.length; i++) {
+                        const f = flakes[i];
+                        f.mesh.position.y -= f.speed * dt;
+                        f.mesh.position.x += Math.sin(snowSec * f.swayFreq + f.phase) * f.swayAmp * dt;
+                        f.mesh.position.z += Math.cos(snowSec * f.swayFreq * 0.8 + f.phase) * f.swayAmp * 0.65 * dt;
+                        f.mesh.rotation.x += dt * 1.4;
+                        f.mesh.rotation.y += dt * 1.1;
+                        if (f.mesh.position.y < -4) {
+                            f.mesh.position.y = 48 + Math.random() * 8;
+                            f.mesh.position.x = (Math.random() - 0.5) * 135;
+                            f.mesh.position.z = (Math.random() - 0.5) * 135;
+                        }
                     }
                 }
             } else if (currentMode.id === 'VOLCANO') {
@@ -1385,6 +1407,9 @@ function updateSpeechBubbleProjection(dt: number) {
             updateEmergentRescues(dt, now);
             updateVisitingAutobots(dt, now);
             updatePatients(dt, now);
+            updateRefuseCenter(dt, now);
+            updateTrainPassengers(dt, now);
+            updateSeasonalWorld(dt, now);
             if (hospitalDropRing) {
                 hospitalDropRing.rotation.y = nowSec * 0.85;
                 const dScale = 1.0 + Math.sin(nowSec * 3.8) * 0.06;

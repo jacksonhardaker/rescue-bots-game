@@ -10,8 +10,11 @@ import { BOT_METADATA } from '../bots/botMeta.js';
 
 import { getRescueStarRank, CURRENT_SAVE_VERSION, saveProgression, ALL_PLAYABLE_BOTS, getBotDockedKey, isBotDocked, progression } from '../progression/progression.js';
 import { showToast } from './dialogs.js';
-import { DEFAULT_SETTINGS, matchesAction } from '../settings/settings.js';
+import { DEFAULT_SETTINGS, matchesAction, isWinterSeasonActive, type SeasonalThemeSetting } from '../settings/settings.js';
 import { applyWeatherMode, currentWeatherIdx, cycleWeatherMode, toggleAutoCycle } from '../world/weather.js';
+import { syncSeasonalWorldTheme } from '../world/seasonal.js';
+import { syncVegetationSeason } from '../world/vegetation.js';
+import { rebuildTerrainTextureForSeason } from '../world/terrainMesh.js';
 import { visitingAutobots, WORLD_MEGA_ATTACHMENTS } from '../world/allies.js';
 import { openTacticalMap, closeTacticalMap } from './tacticalMap.js';
 import { closeUtilityMenu } from '../physics/movement.js';
@@ -164,6 +167,23 @@ let activeRebindAction: string | null = null;
             document.querySelectorAll<HTMLElement>('.gfx-opt-btn[data-opt="resolution"]').forEach(b => {
                 const active = b.dataset.val === gameSettings.graphics.resolution;
                 b.className = 'gfx-opt-btn px-2.5 py-2 rounded-lg text-xs font-bold border transition-colors ' +
+                    (active ? 'bg-cyan-500/30 text-cyan-200 border-cyan-400' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700');
+            });
+
+            // Seasonal Theme Highlight
+            const curSeason = gameSettings.graphics.seasonalTheme || 'auto';
+            const labelSeason = document.getElementById('label-gfx-season');
+            if (labelSeason) {
+                const sMap: Record<string, string> = {
+                    auto: isWinterSeasonActive() ? 'Auto (Winter)' : 'Auto (Summer)',
+                    winter: 'Winter Wonderland',
+                    summer: 'Classic Summer'
+                };
+                labelSeason.textContent = sMap[curSeason] || 'Auto';
+            }
+            document.querySelectorAll<HTMLElement>('.seasonal-opt-btn').forEach(b => {
+                const active = b.dataset.season === curSeason;
+                b.className = 'seasonal-opt-btn px-2.5 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ' +
                     (active ? 'bg-cyan-500/30 text-cyan-200 border-cyan-400' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700');
             });
 
@@ -413,6 +433,37 @@ function _localReset() {
                     gameSettings.graphics[opt] = val;
                     saveGameSettings();
                     applyGameSettings();
+                }
+            };
+        });
+
+        // Seasonal Theme Selector Buttons
+        document.querySelectorAll<HTMLElement>('.seasonal-opt-btn').forEach(btn => {
+            btn.onclick = () => {
+                const season = btn.dataset.season as SeasonalThemeSetting | undefined;
+                if (season === 'auto' || season === 'winter' || season === 'summer') {
+                    gameSettings.graphics.seasonalTheme = season;
+                    saveGameSettings();
+                    syncSeasonalWorldTheme();
+                    syncVegetationSeason();
+                    rebuildTerrainTextureForSeason();
+                    if (isWinterSeasonActive()) {
+                        cycleWeatherMode('SNOW', true);
+                    } else {
+                        cycleWeatherMode('SUNNY', true);
+                    }
+                    syncSettingsUI();
+                }
+            };
+        });
+
+        // Quick Weather Selector Buttons
+        document.querySelectorAll<HTMLElement>('.quick-weather-btn').forEach(btn => {
+            btn.onclick = () => {
+                const wId = btn.dataset.weather;
+                if (wId) {
+                    cycleWeatherMode(wId, true);
+                    syncSettingsUI();
                 }
             };
         });

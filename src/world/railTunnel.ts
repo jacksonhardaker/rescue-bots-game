@@ -16,6 +16,7 @@ import {
     RAIL_TUNNEL_PORTAL_DIST,
     getTrackPoseOnTrack
 } from './railway.js';
+import { handleMainlandTerminalPassengerExchange } from './trainPassengers.js';
 
 export const RAIL_TUNNEL_LENGTH = 1800;
 const TERMINAL_Z = 1745;
@@ -354,7 +355,8 @@ function setSurfaceHUDForTunnel(inTunnel: boolean) {
     const hideIds = [
         'bot-roster', 'bottom-controls-bar', 'btn-transform', 'btn-hidden-veh', 'btn-action',
         'btn-jump-scan', 'btn-descend', 'btn-siren', 'btn-drill',
-        'btn-dive', 'btn-undock', 'btn-enter-tunnel', 'btn-rail-switch', 'patient-transport-hud'
+        'btn-dive', 'btn-undock', 'btn-enter-tunnel', 'btn-rail-switch',
+        'patient-transport-hud', 'salvage-hopper-hud', 'train-passenger-hud'
     ];
     hideIds.forEach(id => {
         const el = document.getElementById(id);
@@ -522,6 +524,8 @@ export function updateRailTunnel(dt: number, now: number) {
 
             const returnBtn = document.getElementById('tunnel-return-btn');
             if (returnBtn) returnBtn.classList.remove('hidden');
+
+            handleMainlandTerminalPassengerExchange();
         }
     }
 

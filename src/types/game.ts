@@ -197,6 +197,8 @@ export interface PlayerState {
     lastSplatTime: number;
     dumpsterTimer: number;
     activeDumpster: unknown;
+    salvageHopperLoad?: number;
+    refuseDumpTimer?: number;
     drillEquipTimer: number;
     drillSpin: number;
     dinoNudgeCooldown: number;
