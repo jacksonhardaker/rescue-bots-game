@@ -658,8 +658,24 @@
         .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         .justify-end { justify-content: flex-end; }
         .min-w-0 { min-width: 0px; }
-        .overflow-y-auto { overflow-y: auto; }
-        .overflow-x-auto { overflow-x: auto; }
+        .overflow-y-auto {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+        }
+        .overflow-y-auto * {
+            touch-action: pan-y;
+        }
+        .overflow-x-auto {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-x;
+        }
+        .overflow-x-auto * {
+            touch-action: pan-x;
+        }
         .max-w-lg { max-width: 32rem; }
         .max-w-xl { max-width: 36rem; }
         .max-h-\[64vh\] { max-height: 64vh; }
@@ -2356,7 +2372,7 @@
             </div>
 
             <!-- Scrollable Builder Controls -->
-            <div class="overflow-y-auto py-3 space-y-3.5 pr-1">
+            <div class="overflow-y-auto flex-1 py-3 space-y-3.5 pr-1" style="min-height: 0;">
                 <!-- Saved Custom Bot Slots -->
                 <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
                     <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">GARAGE SLOTS (SAVED TO DEVICE)</div>

@@ -1414,7 +1414,6 @@ function updateSpeechBubbleProjection(dt: number) {
             updateRefuseCenter(dt, now);
             updateTrainPassengers(dt, now);
             updateSeasonalWorld(dt, now);
-            updateBotGarage(dt, now);
             if (hospitalDropRing) {
                 hospitalDropRing.rotation.y = nowSec * 0.85;
                 const dScale = 1.0 + Math.sin(nowSec * 3.8) * 0.06;
@@ -1445,6 +1444,7 @@ function updateSpeechBubbleProjection(dt: number) {
 
             updateMorBotBattle(dt, now);
             updateViewportCulling();
+            updateBotGarage(dt, now);
 
             // Update 3D Comic Speech Bubble Screen Projection
             updateSpeechBubbleProjection(dt);

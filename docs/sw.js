@@ -1,5 +1,5 @@
-// Griffin Rock Rescue Bots — Offline Service Worker (Build bd0df73bd9e1)
-const CACHE_NAME = 'rb-offline-bd0df73bd9e1';
+// Griffin Rock Rescue Bots — Offline Service Worker (Build 551f481c6979)
+const CACHE_NAME = 'rb-offline-551f481c6979';
 const FONT_CACHE = 'rb-fonts-v1';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest'];
 

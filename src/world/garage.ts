@@ -11,7 +11,7 @@ import { mergeStaticMeshesInGroup } from '../rendering/meshOptimizer.js';
 import { scene as mainScene, camera } from '../rendering/scene.js';
 import { getTerrainHeight } from './terrain.js';
 import { attachBuildingHolidayDecor } from './seasonal.js';
-import { player, buddyBot, worldColliders, worldState, registerCullableObject } from '../state/gameState.js';
+import { player, buddyBot, botRigs, worldColliders, worldState, registerCullableObject } from '../state/gameState.js';
 import { progression, saveProgression, MAX_CUSTOM_BOTS } from '../progression/progression.js';
 import { sfx } from '../audio/soundFX.js';
 import { showToast } from '../ui/dialogs.js';
@@ -70,6 +70,14 @@ let _draft: CustomBotConfig = {
 
 let _promptEl: HTMLElement | null = null;
 let _uiBound = false;
+const _garageCamPos = new THREE.Vector3();
+
+function setPlayerAndBuddyHiddenForGarage(hide: boolean) {
+    const pRig = botRigs?.[player.botType];
+    if (pRig?.root) pRig.root.visible = !hide;
+    const bRig = botRigs?.[buddyBot.botType];
+    if (bRig?.root) bRig.root.visible = !hide;
+}
 
 export function isBotGarageOpen(): boolean {
     return _garageOpen;
@@ -495,6 +503,10 @@ export function openBotGarage() {
     if (_promptEl) _promptEl.classList.add('hidden');
 
     sfx.playDiscoveryChime();
+    setPlayerAndBuddyHiddenForGarage(true);
+    if (garageGroup) garageGroup.visible = true;
+    camera.position.set(GARAGE_POS.x + 3.8, _garageBaseY + 4.5, GARAGE_POS.z + 14.0);
+    camera.lookAt(GARAGE_POS.x + 3.0, _garageBaseY + 2.8, GARAGE_POS.z + 1.5);
     rebuildPreviewRig();
     renderGarageUIState();
 }
@@ -508,6 +520,7 @@ export function closeBotGarage() {
         _previewRig.root.parent.remove(_previewRig.root);
     }
     _previewRig = null;
+    setPlayerAndBuddyHiddenForGarage(false);
     syncHUDToActiveBot();
 }
 
@@ -643,6 +656,7 @@ export function updateBotGarage(dt: number, now: number) {
     // 3. While Garage is Open: Animate Live 3D Turntable Preview Rig & Frame Turntable Camera!
     if (_garageOpen && _previewRig) {
         if (garageGroup) garageGroup.visible = true;
+        setPlayerAndBuddyHiddenForGarage(true);
         _previewYaw += dt * 0.65;
         _previewRig.root.rotation.y = _previewYaw;
 
@@ -655,11 +669,9 @@ export function updateBotGarage(dt: number, now: number) {
 
         applyBotRigMorph(_previewRig, _previewMorph, _previewDinoMorph, nowSec * 2.2, 0, 0, now, 0, _previewBoatMorph);
 
-        // Smoothly glide camera inside the Garage Bay framing the bot on the left half of the viewport!
-        const cx = GARAGE_POS.x + 3.6;
-        const cy = _garageBaseY + 4.8;
-        const cz = GARAGE_POS.z + 15.2;
-        camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 6.0));
-        camera.lookAt(GARAGE_POS.x + 2.8, _garageBaseY + 2.8, GARAGE_POS.z + 1.5);
+        // Keep camera cleanly inside the Garage Bay framing the rotating custom bot on the left half of both 16:9 desktop & 4:3 iPad!
+        _garageCamPos.set(GARAGE_POS.x + 3.8, _garageBaseY + 4.5, GARAGE_POS.z + 14.0);
+        camera.position.lerp(_garageCamPos, Math.min(1, dt * 8.0));
+        camera.lookAt(GARAGE_POS.x + 3.0, _garageBaseY + 2.8, GARAGE_POS.z + 1.5);
     }
 }
