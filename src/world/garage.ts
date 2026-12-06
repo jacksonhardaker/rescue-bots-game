@@ -215,9 +215,8 @@ function buildGarageBuildingMesh() {
     const holidayDecor = attachBuildingHolidayDecor(root, 24.4, 12.2, 18.6, 10.2);
 
     applyCartoonInkOutlines(root, 1.035, true);
-    mergeStaticMeshesInGroup(root, [roofGearPivot, turntableDisc, weldArmL, weldArmR, padRing, holidayDecor]);
 
-    return { root, roofGearPivot, turntableDisc, weldArmL, weldArmR, padRing };
+    return { root, roofGearPivot, turntableDisc, weldArmL, weldArmR, padRing, holidayDecor };
 }
 
 export function initBotGarage(targetScene?: THREE.Scene | null) {
@@ -235,6 +234,14 @@ export function initBotGarage(targetScene?: THREE.Scene | null) {
 
     _garageBaseY = getTerrainHeight(GARAGE_POS.x, GARAGE_POS.z);
     garageGroup.position.set(GARAGE_POS.x, _garageBaseY, GARAGE_POS.z);
+    mergeStaticMeshesInGroup(garageGroup, [
+        built.roofGearPivot,
+        built.turntableDisc,
+        built.weldArmL,
+        built.weldArmR,
+        built.padRing,
+        built.holidayDecor
+    ]);
     s.add(garageGroup);
     registerCullableObject(garageGroup, GARAGE_POS.x, _garageBaseY + 7, GARAGE_POS.z, 46);
 
