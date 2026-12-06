@@ -13,6 +13,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0284c7">
+    <link rel="manifest" href="./manifest.webmanifest">
     <title>Griffin Rock Rescue Bots: 3D Open World</title>
     <script>
         if (location.search && new URLSearchParams(location.search).has('botcheck')) {
@@ -2287,6 +2289,25 @@
             <div class="pt-3 border-t border-slate-700/80 flex justify-end">
                 <button id="btn-ack-about" class="tactile-btn bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold px-5 py-2 rounded-xl text-xs sm:text-sm">
                     Back to Griffin Rock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service Worker New Version Available Prompt (Saves all progress before refreshing) -->
+    <div id="sw-update-banner" class="hidden fixed z-50 pointer-events-auto select-none" style="top: 14px; right: 72px; max-width: calc(100vw - 92px);">
+        <div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl border-2 shadow-2xl" style="background: rgba(15, 23, 42, 0.96); border-color: #38bdf8; box-shadow: 0 12px 30px rgba(2, 6, 23, 0.72), 0 0 0 1px rgba(250, 204, 21, 0.35);">
+            <span id="sw-update-icon" class="w-7 h-7 shrink-0 flex items-center justify-center"></span>
+            <div class="text-left leading-tight min-w-0">
+                <div class="text-[10px] font-mono uppercase tracking-wider" style="color: #fde047;">UPDATE AVAILABLE</div>
+                <div class="text-xs font-bold text-white">New version ready — progress saves first.</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-sw-refresh" type="button" class="tactile-btn px-3 py-1.5 rounded-xl border text-[11px] font-black uppercase tracking-wide cursor-pointer" style="background: linear-gradient(135deg, #facc15, #f59e0b); border-color: #fef08a; color: #0f172a;">
+                    SAVE &amp; REFRESH
+                </button>
+                <button id="btn-sw-dismiss" type="button" class="tactile-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-bold uppercase cursor-pointer" style="background: #334155; border-color: #64748b; color: #ffffff;">
+                    LATER
                 </button>
             </div>
         </div>

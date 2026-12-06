@@ -48,8 +48,9 @@ import { initTacticalMap, openTacticalMap, closeTacticalMap, renderMinimap, rend
 import { initSettingsModal, renderSettingsControlsList, syncSettingsUI } from './ui/settingsModal.js';
 import { showToast, triggerNPCSpeech } from './ui/dialogs.js';
 
-// Game Loop
+// Game Loop & Offline Support
 import { animate } from './game/loop.js';
+import { initOfflineServiceWorker, checkForGameUpdate, showUpdateAvailableBanner, applyPendingServiceWorkerUpdate } from './offline/serviceWorker.js';
 
 // Attach singletons to window for HTML event handlers & debugging
 if (typeof window !== 'undefined') {
@@ -81,6 +82,9 @@ if (typeof window !== 'undefined') {
         GARAGE_PAD_POS,
         openBotGarage,
         closeBotGarage,
+        checkForGameUpdate,
+        showUpdateAvailableBanner,
+        applyPendingServiceWorkerUpdate,
         activeTrashCans,
         getCarriedTrainPassengerCount
     });
@@ -135,6 +139,7 @@ export function initGame() {
     initHUDButtons();
     initTacticalMap();
     initSettingsModal();
+    initOfflineServiceWorker();
 
     // 7. Sync Initial State & Restore Session
     restoreSessionState();

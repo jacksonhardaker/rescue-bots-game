@@ -534,6 +534,7 @@ waypointGroup.add(wpArrowCone);
                 target.closest('#btn-rail-switch') ||
                 target.closest('#garage-enter-prompt') ||
                 target.closest('#bot-garage-modal') ||
+                target.closest('#sw-update-banner') ||
                 target.closest('#minimap-container')
             );
         }

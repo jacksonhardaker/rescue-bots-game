@@ -1,0 +1,11 @@
+{
+  "name": "Griffin Rock Rescue Bots: 3D Open World",
+  "short_name": "Rescue Bots",
+  "description": "Offline-ready 3D open-world Rescue Bots adventure on Griffin Rock.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0f172a",
+  "theme_color": "#0284c7"
+}

@@ -797,6 +797,12 @@ export const SVG_ICONS: Record<string, string> = {
                 <path d="M4 7H20M9 7V4H15V7M6 7L7 20H17L18 7" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M10 11V16M14 11V16" stroke="#fda4af" stroke-width="1.8" stroke-linecap="round"/>
             </svg>`,
+            UPDATE_REFRESH: `<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="10" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.8"/>
+                <path d="M17.5 11.5A5.5 5.5 0 0 0 7.7 8.1M6.5 12.5A5.5 5.5 0 0 0 16.3 15.9" stroke="#facc15" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M17.8 7.5V11.6H13.7" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.2 16.5V12.4H10.3" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>`,
             BUCKET_SMASH: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 10L13 6L19 13L15 17L9 11" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M14 16L25 14L27 22L19 25L14 16Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
