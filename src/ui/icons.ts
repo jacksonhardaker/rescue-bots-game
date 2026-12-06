@@ -777,8 +777,182 @@ export const SVG_ICONS: Record<string, string> = {
                 <circle cx="13" cy="18" r="1.4" fill="#ef4444"/>
                 <circle cx="19" cy="20" r="1.4" fill="#38bdf8"/>
                 <circle cx="16" cy="14" r="1.3" fill="#facc15"/>
+            </svg>`,
+            GARAGE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 13L16 5L29 13V27H3V13Z" fill="#1e293b" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
+                <rect x="7.5" y="15" width="17" height="12" rx="1.5" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+                <path d="M9.5 18.5H22.5M9.5 22H22.5" stroke="#475569" stroke-width="1.4"/>
+                <path d="M19.5 10.5L22 13L15 20L12.5 17.5L19.5 10.5Z" fill="#facc15" stroke="#0f172a" stroke-width="1.2"/>
+                <circle cx="12" cy="21" r="2.2" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>
+            </svg>`,
+            DICE_RANDOM: `<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="3" width="18" height="18" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                <circle cx="8" cy="8" r="1.6" fill="#facc15"/>
+                <circle cx="16" cy="8" r="1.6" fill="#facc15"/>
+                <circle cx="12" cy="12" r="1.6" fill="#38bdf8"/>
+                <circle cx="8" cy="16" r="1.6" fill="#facc15"/>
+                <circle cx="16" cy="16" r="1.6" fill="#facc15"/>
+            </svg>`,
+            TRASH_DELETE: `<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 7H20M9 7V4H15V7M6 7L7 20H17L18 7" stroke="#fda4af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M10 11V16M14 11V16" stroke="#fda4af" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`,
+            BUCKET_SMASH: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 10L13 6L19 13L15 17L9 11" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 16L25 14L27 22L19 25L14 16Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M6 27H26" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`,
+            WRECKER_HOOK: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M7 24L18 7H22V17" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M22 17C22 21 26 21 26 24C26 26.5 23 28 20.5 27C18.5 26.2 18 24 19.5 22.5" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`,
+            BUGGY_BOOST: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8 20L12 12H21L26 20H8Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <circle cx="11" cy="22" r="3.5" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+                <circle cx="23" cy="22" r="3.5" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+                <path d="M2 15H6M3 19H6" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
+            SNOWPLOW_RAM: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 13H18V23H5V13Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8"/>
+                <path d="M18 11L27 8V25L18 22V11Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M25 6L29 4M26 26L30 28" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
+            MIXER_SLAM: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="16" cy="15" rx="9" ry="6.5" transform="rotate(-14 16 15)" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/>
+                <path d="M11 11L19 20M15 9.5L22 17.5" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+                <path d="M5 26H27" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>`,
+            PROP_GALE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 16H28M16 8L20 16L16 24L12 16L16 8Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <circle cx="8" cy="16" r="3.2" stroke="#facc15" stroke-width="2"/>
+                <circle cx="24" cy="16" r="3.2" stroke="#facc15" stroke-width="2"/>
+            </svg>`,
+            DOME_RAM: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 21C6 12.5 11 8 17.5 8C23 8 26 12 27 17L21 23H9L6 21Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/>
+                <path d="M9 12C11 9.5 15 9 19 10.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
+            BULL_CHARGE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M7 22L10 13L18 11L26 16L23 23H7Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M12 12L9 6L15 10M18 11L21 5L22 12" fill="#facc15" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>`,
+            SCYTHE_CLAW: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 24C10 14 17 8 27 6C21 12 17 18 15 25" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M9 26C13 17 19 12 28 10" stroke="#facc15" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M12 28C16 20 21 16 28 15" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
+            FRILL_CROWN: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 18L4 9L11 13L15 6L18 13L25 8L23 17L28 21L18 24H9L6 18Z" fill="#facc15" stroke="#0f172a" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M23 18L29 14L25 22" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>`,
+            SAIL_PULSE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 23C6 12 12 6 17 6C22 6 26 12 27 23H5Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8"/>
+                <path d="M11 23L12.5 9M16 23V6.5M21 23L19.5 9" stroke="#facc15" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`,
+            SKY_TITAN_DIVE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 15L14 12L18 5L21 12L29 15L19 19L16 26L13 19L3 15Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M18 5L26 4" stroke="#facc15" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
+            CATAMARAN_JET: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 19L8 12H23L28 19H4Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M3 24C6 22 10 22 13 24C16 26 20 26 23 24C25 22.8 27.5 22.8 29 24" stroke="#facc15" stroke-width="2.2" stroke-linecap="round"/>
             </svg>`
         };
+
+export function generateCustomBotVehicleSVG(vehicleType: string, primary = '#ef4444', secondary = '#facc15'): string {
+    switch (vehicleType) {
+        case 'EXCAVATOR':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="21" width="18" height="6.5" rx="3.2" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
+                <circle cx="7" cy="24.2" r="1.6" fill="${secondary}"/>
+                <circle cx="12" cy="24.2" r="1.6" fill="${secondary}"/>
+                <circle cx="17" cy="24.2" r="1.6" fill="${secondary}"/>
+                <path d="M5 21L7 13H17V21H5Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="8.5" y="14.5" width="5" height="4" rx="0.8" fill="#38bdf8"/>
+                <path d="M16 14L22 8L27 13L25 19L21 17" stroke="${secondary}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M23 17L29 16L28 22L22 21Z" fill="${secondary}" stroke="#0f172a" stroke-width="1.3"/>
+            </svg>`;
+        case 'TOW_WRECKER':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 18H16V11H23L27 16V23H4V18Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="18" y="12.5" width="5.5" height="4" rx="0.8" fill="#38bdf8"/>
+                <path d="M12 18L5 9H8L15 18" fill="${secondary}" stroke="#0f172a" stroke-width="1.3"/>
+                <path d="M6 9V15C6 16.5 4.5 17 4 15.8" stroke="${secondary}" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="9" cy="24" r="3" fill="#0f172a" stroke="${secondary}" stroke-width="1.4"/>
+                <circle cx="22.5" cy="24" r="3" fill="#0f172a" stroke="${secondary}" stroke-width="1.4"/>
+            </svg>`;
+        case 'DUNE_BUGGY':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 20L9 13H19L25 17L27 20H5Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9 13L12 9H18L21 14" stroke="${secondary}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="12.5" y="6.8" width="5" height="2" rx="0.8" fill="#fef08a"/>
+                <circle cx="8.5" cy="22.5" r="4" fill="#0f172a" stroke="${secondary}" stroke-width="1.6"/>
+                <circle cx="23.5" cy="22.5" r="4" fill="#0f172a" stroke="${secondary}" stroke-width="1.6"/>
+            </svg>`;
+        case 'SNOWPLOW':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="12" width="16" height="11" rx="2" fill="${primary}" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="13" y="13.5" width="5.5" height="4.2" rx="0.8" fill="#38bdf8"/>
+                <path d="M21 10L28 8V25L21 22V10Z" fill="${secondary}" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="8.5" cy="24" r="3" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.4"/>
+                <circle cx="17" cy="24" r="3" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.4"/>
+            </svg>`;
+        case 'CEMENT_MIXER':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="12.5" cy="14.5" rx="7.5" ry="5.5" transform="rotate(-14 12.5 14.5)" fill="${secondary}" stroke="#0f172a" stroke-width="1.5"/>
+                <path d="M9 11L15 18" stroke="${primary}" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M20 12H25L28 17V23H4V19H20V12Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="21.5" y="13.5" width="4.5" height="3.8" rx="0.7" fill="#38bdf8"/>
+                <circle cx="8.5" cy="24" r="2.8" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.3"/>
+                <circle cx="23.5" cy="24" r="2.8" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.3"/>
+            </svg>`;
+        case 'TWIN_PROP_PLANE':
+        default:
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 15L29 15" stroke="${secondary}" stroke-width="3.4" stroke-linecap="round"/>
+                <path d="M16 6L19 14L18 23L22 26H10L14 23L13 14L16 6Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="14.2" y="10" width="3.6" height="3.2" rx="1" fill="#38bdf8"/>
+                <circle cx="8.5" cy="15" r="2.6" stroke="#f8fafc" stroke-width="1.5"/>
+                <circle cx="23.5" cy="15" r="2.6" stroke="#f8fafc" stroke-width="1.5"/>
+            </svg>`;
+    }
+}
+
+export function generateCustomBotDinoSVG(dinoType: string, primary = '#ef4444', secondary = '#facc15'): string {
+    switch (dinoType) {
+        case 'PACHYCEPHALOSAURUS':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 19L12 16L18 11H25L27 16L21 19L19 26H14L15 20L4 19Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M18 11C19 7.5 24 7.5 25 11H18Z" fill="${secondary}" stroke="#0f172a" stroke-width="1.4"/>
+            </svg>`;
+        case 'CARNOTAURUS':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 18L13 15L19 10L27 12L26 17L20 18L19 26H14L14.5 20L4 18Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M19 10L17 5L21 9M22 10L24 5L25 11" fill="${secondary}" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
+            </svg>`;
+        case 'THERIZINOSAURUS':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 23L11 18L16 7L21 8L18 15L21 21L18 27H12L12 22L5 23Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M20 16L28 13M20 18L29 17M20 20L28 21" stroke="${secondary}" stroke-width="2" stroke-linecap="round"/>
+            </svg>`;
+        case 'STYRACOSAURUS':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 20L10 15H19L25 18L23 25H8L5 20Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M16 15L14 7L18 12L21 6L21 13L26 9L23 16" fill="${secondary}" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
+                <path d="M25 18L29 14L27 20" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3"/>
+            </svg>`;
+        case 'DIMETRODON':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8 19C9 10 14 6 18 6C22 6 24 11 25 19H8Z" fill="${secondary}" stroke="#0f172a" stroke-width="1.5"/>
+                <path d="M3 22L9 18H23L29 20L26 24H7L3 22Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>`;
+        case 'QUETZALCOATLUS':
+        default:
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 17L14 13L18 6L28 8L20 12L29 17L18 20L15 26L13 20L3 17Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M18 6L28 8L20 10Z" fill="${secondary}"/>
+            </svg>`;
+    }
+}
 
 if (typeof window !== 'undefined') {
     window.SVG_ICONS = SVG_ICONS;

@@ -1,10 +1,11 @@
-// Griffin Rock Commuter Rail Passenger System (Toreinbotto Shinkansen Boarding & Disembarking)
+// Griffin Rock Commuter Rail Passenger System (Toreinbotto Shinkansen Station-Side Boarding & Disembarking)
 // Spawns waiting commuters on all 5 aligned surface railway station platforms (plus Mainland Terminal support).
-// When Toreinbotto comes to a stop beside a station in Train Mode, onboard passengers from other stations disembark
-// and waiting commuters at that station walk aboard!
+// When Toreinbotto pulls onto a station's +6.55m platform siding and stops, platform-facing Shinkansen doors
+// & gap-bridge step-plates slide open, disembarking passengers step out of the doorways onto the platform,
+// waiting commuters walk through the open doorways into the coaches, and seated passengers appear in the windows!
 import * as THREE from 'three';
 import { createHumanNPCMesh } from './npcModels.js';
-import { RAIL_STATIONS, type RailStationDef } from './railway.js';
+import { RAIL_STATIONS, STATION_SIDING_OFFSET, type RailStationDef } from './railway.js';
 import { getTerrainHeight } from './terrain.js';
 import { player, botRigs, worldState } from '../state/gameState.js';
 import { progression, saveProgression, syncProgressionHUD } from '../progression/progression.js';
@@ -19,14 +20,38 @@ interface StationCommuter {
     id: string;
     stationId: string;
     name: string;
-    state: 'WAITING' | 'BOARDING' | 'ONBOARD' | 'DISEMBARKING' | 'COOLDOWN';
+    shirtColor: number;
+    hairColor: number;
+    state: 'WAITING' | 'BOARDING' | 'COOLDOWN';
     animTimer: number;
     respawnTimer: number;
-    slotZ: number; // -8, 0, +8 along platform
-    localX: number; // 11.4 waiting -> 8.9 trackside edge
+    slotZ: number;
+    localX: number;
+    startX: number;
+    startY: number;
+    startZ: number;
+    targetDoorX: number;
+    targetDoorY: number;
+    targetDoorZ: number;
     worldX: number;
     worldY: number;
     worldZ: number;
+    phase: number;
+    pendingBoarded: boolean;
+    rig: ReturnType<typeof createHumanNPCMesh>;
+}
+
+interface DisembarkWalker {
+    active: boolean;
+    timer: number;
+    duration: number;
+    startX: number;
+    startY: number;
+    startZ: number;
+    endX: number;
+    endY: number;
+    endZ: number;
+    heading: number;
     phase: number;
     rig: ReturnType<typeof createHumanNPCMesh>;
 }
@@ -34,6 +59,8 @@ interface StationCommuter {
 export interface CarriedTrainPassenger {
     id: string;
     name: string;
+    shirtColor: number;
+    hairColor: number;
     originStationId: string;
     originStationName: string;
 }
@@ -49,11 +76,16 @@ const HAIR_COLORS = [0x1e293b, 0x78350f, 0xb45309, 0x451a03, 0x0f172a];
 const COMPASS_DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 const _stationCommuters: StationCommuter[] = [];
+const _disembarkWalkers: DisembarkWalker[] = [];
 const _carriedPassengers: CarriedTrainPassenger[] = [];
 
 let _dwellStationId: string | null = null;
 let _dwellTimer = 0;
 let _stationExchangeCooldown = 0;
+
+let _activeDoorSide: 'LEFT' | 'RIGHT' = 'RIGHT';
+let _doorOpenAmount = 0;
+let _doorStayOpenTimer = 0;
 
 let _trainHudEl: HTMLElement | null = null;
 let _trainHudIconEl: HTMLElement | null = null;
@@ -61,6 +93,10 @@ let _trainHudCountEl: HTMLElement | null = null;
 let _trainHudSubEl: HTMLElement | null = null;
 let _trainHudNavEl: HTMLElement | null = null;
 let _trainHudBound = false;
+
+const _tmpCarWorldPos = new THREE.Vector3();
+const _tmpCarQuat = new THREE.Quaternion();
+const _tmpDoorOffset = new THREE.Vector3();
 
 export function getCarriedTrainPassengerCount(): number {
     return _carriedPassengers.length;
@@ -78,33 +114,132 @@ function stationLocalToWorld(st: RailStationDef, lx: number, lz: number): { x: n
     };
 }
 
+function syncTrainWindowSeats() {
+    const rig = botRigs?.TOREINBOTTO;
+    if (!rig?.trainWindowSeats) return;
+    const showInTrain = player.botType === 'TOREINBOTTO' && player.mode === 'VEHICLE';
+    for (let i = 0; i < rig.trainWindowSeats.length; i++) {
+        const seat = rig.trainWindowSeats[i];
+        const p = _carriedPassengers[i];
+        if (p && showInTrain) {
+            seat.group.visible = true;
+            seat.torsoMat.color.setHex(p.shirtColor);
+            seat.hairMat.color.setHex(p.hairColor);
+        } else {
+            seat.group.visible = false;
+        }
+    }
+}
+
+function animateShinkansenDoors(dt: number) {
+    const rig = botRigs?.TOREINBOTTO;
+    if (!rig?.trainDoorSets) return;
+
+    if (_doorStayOpenTimer > 0) {
+        _doorStayOpenTimer = Math.max(0, _doorStayOpenTimer - dt);
+    }
+    const inTrainMode = player.botType === 'TOREINBOTTO' && player.mode === 'VEHICLE' && Boolean(player.onRailwayTrack);
+    const targetOpen = (_doorStayOpenTimer > 0 && inTrainMode) ? 1.0 : 0.0;
+    const prevOpen = _doorOpenAmount;
+    _doorOpenAmount = THREE.MathUtils.lerp(_doorOpenAmount, targetOpen, Math.min(1, dt * 7.5));
+    if (Math.abs(_doorOpenAmount - targetOpen) < 0.01) _doorOpenAmount = targetOpen;
+
+    if (prevOpen > 0.25 && targetOpen === 0 && _doorOpenAmount <= 0.25) {
+        sfx.playWaypointTap();
+    }
+
+    for (let i = 0; i < rig.trainDoorSets.length; i++) {
+        const ds = rig.trainDoorSets[i];
+        const openAmt = ds.side === _activeDoorSide ? _doorOpenAmount : 0.0;
+        const sNum = ds.side === 'RIGHT' ? 1 : -1;
+        const slideZ = openAmt * 0.66;
+        const popOutX = sNum * (1.77 + Math.min(1, openAmt * 3.0) * 0.06);
+
+        ds.doorLeafFwd.position.x = popOutX;
+        ds.doorLeafAft.position.x = popOutX;
+        ds.doorLeafFwd.position.z = ds.baseFwdZ + slideZ;
+        ds.doorLeafAft.position.z = ds.baseAftZ - slideZ;
+
+        // Extend the yellow-and-cyan gap-bridge step plate across to the platform curb!
+        ds.stepPlate.position.x = THREE.MathUtils.lerp(ds.baseStepX, sNum * 2.02, openAmt);
+        ds.stepPlate.visible = openAmt > 0.04;
+    }
+}
+
+/**
+ * Computes the 3 world-space coach doorway positions (Lead Car, Middle Coach, Tail Coach)
+ * facing the station platform so commuters walk directly into/out of the open Shinkansen doors!
+ */
+function getOpenCoachDoorWorldPositions(st: RailStationDef, doorSide: 'LEFT' | 'RIGHT'): Array<{ x: number; y: number; z: number }> {
+    const rig = botRigs?.TOREINBOTTO;
+    const sNum = doorSide === 'RIGHT' ? 1 : -1;
+    const out: Array<{ x: number; y: number; z: number }> = [];
+
+    if (rig?.toreinbottoTrainShell) {
+        rig.toreinbottoTrainShell.updateMatrixWorld(true);
+
+        // 1. Lead Car doorway (local z = -2.15)
+        rig.toreinbottoTrainShell.getWorldPosition(_tmpCarWorldPos);
+        rig.toreinbottoTrainShell.getWorldQuaternion(_tmpCarQuat);
+        _tmpDoorOffset.set(sNum * 1.35, 0.92, -2.15).applyQuaternion(_tmpCarQuat);
+        out.push({
+            x: _tmpCarWorldPos.x + _tmpDoorOffset.x,
+            y: st.platformDeckY,
+            z: _tmpCarWorldPos.z + _tmpDoorOffset.z
+        });
+
+        // 2 & 3. Trailing Coach 1 (z = -0.45) & Tail Coach 2 (z = +0.75)
+        if (rig.toreinbottoTrainCars) {
+            rig.toreinbottoTrainCars.forEach((tc, idx) => {
+                tc.group.getWorldPosition(_tmpCarWorldPos);
+                tc.group.getWorldQuaternion(_tmpCarQuat);
+                _tmpDoorOffset.set(sNum * 1.35, 0.92, idx === 0 ? -0.45 : 0.75).applyQuaternion(_tmpCarQuat);
+                out.push({
+                    x: _tmpCarWorldPos.x + _tmpDoorOffset.x,
+                    y: st.platformDeckY,
+                    z: _tmpCarWorldPos.z + _tmpDoorOffset.z
+                });
+            });
+        }
+    }
+
+    if (out.length === 0) {
+        [-8, 0, 8].forEach(sz => {
+            out.push(stationLocalToWorld(st, STATION_SIDING_OFFSET + 0.35, sz));
+        });
+    }
+    return out;
+}
+
 export function initTrainPassengers(scene?: THREE.Scene | null) {
     const s = scene || (typeof window !== 'undefined' ? window.scene : null);
     if (!s) return;
 
     _stationCommuters.forEach(c => s.remove(c.rig.root));
     _stationCommuters.length = 0;
+    _disembarkWalkers.forEach(w => s.remove(w.rig.root));
+    _disembarkWalkers.length = 0;
 
-    const slotOffsets = [-11.0, 0.0, 11.0];
+    const slotOffsets = [-10.5, 0.0, 10.5];
 
     RAIL_STATIONS.forEach((st, stIdx) => {
         slotOffsets.forEach((slotZ, cIdx) => {
             const seed = stIdx * 3 + cIdx;
+            const shirtColor = COAT_COLORS[(seed * 3) % COAT_COLORS.length];
+            const hairColor = HAIR_COLORS[(seed * 5) % HAIR_COLORS.length];
             const rig = createHumanNPCMesh({
                 skinColor: SKIN_TONES[seed % SKIN_TONES.length],
-                shirtColor: COAT_COLORS[(seed * 3) % COAT_COLORS.length],
+                shirtColor,
                 pantsColor: 0x1e293b,
-                hairColor: HAIR_COLORS[(seed * 5) % HAIR_COLORS.length],
+                hairColor,
                 indicatorColor: 0x38bdf8,
                 hasVisorHat: seed % 3 === 0
             });
-            // Scale slightly compact so 3 commuters fit comfortably on the station platform under the canopy
             rig.root.scale.setScalar(0.95);
 
-            const localX = 11.4 + (cIdx % 2) * 0.6;
+            const localX = 11.2 + (cIdx % 2) * 0.65;
             const wp = stationLocalToWorld(st, localX, slotZ);
             rig.root.position.set(wp.x, wp.y, wp.z);
-            // Face toward the tracks (-local X -> st.heading - PI/2)
             rig.root.rotation.y = st.heading - Math.PI / 2;
             s.add(rig.root);
 
@@ -112,24 +247,63 @@ export function initTrainPassengers(scene?: THREE.Scene | null) {
                 id: `${st.id}_p${cIdx}`,
                 stationId: st.id,
                 name: COMMUTER_NAMES[seed % COMMUTER_NAMES.length],
+                shirtColor,
+                hairColor,
                 state: 'WAITING',
                 animTimer: 0,
                 respawnTimer: 0,
                 slotZ,
                 localX,
+                startX: wp.x,
+                startY: wp.y,
+                startZ: wp.z,
+                targetDoorX: wp.x,
+                targetDoorY: wp.y,
+                targetDoorZ: wp.z,
                 worldX: wp.x,
                 worldY: wp.y,
                 worldZ: wp.z,
                 phase: seed * 1.15,
+                pendingBoarded: false,
                 rig
             });
         });
     });
+
+    // Pool of 6 reusable disembarking passenger walkers so passengers ALWAYS visibly step out of the coach doors!
+    for (let d = 0; d < 6; d++) {
+        const wRig = createHumanNPCMesh({
+            skinColor: SKIN_TONES[d % SKIN_TONES.length],
+            shirtColor: COAT_COLORS[d % COAT_COLORS.length],
+            pantsColor: 0x1e293b,
+            hairColor: HAIR_COLORS[d % HAIR_COLORS.length]
+        });
+        wRig.radioGem.visible = false;
+        wRig.root.scale.setScalar(0.95);
+        wRig.root.visible = false;
+        s.add(wRig.root);
+        _disembarkWalkers.push({
+            active: false,
+            timer: 0,
+            duration: 1.75,
+            startX: 0,
+            startY: 0,
+            startZ: 0,
+            endX: 0,
+            endY: 0,
+            endZ: 0,
+            heading: 0,
+            phase: d * 1.1,
+            rig: wRig
+        });
+    }
 }
 
 function getNearestStoppedStation(): RailStationDef | null {
-    if (player.botType !== 'TOREINBOTTO' || player.mode !== 'VEHICLE') return null;
+    if (player.botType !== 'TOREINBOTTO' || player.mode !== 'VEHICLE' || !player.onRailwayTrack) return null;
     if (Math.abs(player.speed) > 2.2) return null;
+    // Require Toreinbotto to have pulled onto the platform-side siding (> 80% blended) so doors line up right at the curb!
+    if ((player.stationSidingBlend || 0) < 0.80) return null;
 
     let best: RailStationDef | null = null;
     let bestDist = 30.0;
@@ -137,13 +311,11 @@ function getNearestStoppedStation(): RailStationDef | null {
     const rig = botRigs?.TOREINBOTTO;
     for (let i = 0; i < RAIL_STATIONS.length; i++) {
         const st = RAIL_STATIONS[i];
-        let d = Math.hypot(player.pos.x - st.x, player.pos.z - st.z);
-        // Also check Toreinbotto's 2 trailing Shinkansen passenger coaches so stopping ANY car beside the platform works!
+        let d = Math.hypot(player.pos.x - st.platformWorldX, player.pos.z - st.platformWorldZ);
         if (rig?.toreinbottoTrainCars) {
             for (let ci = 0; ci < rig.toreinbottoTrainCars.length; ci++) {
-                const carWorld = new THREE.Vector3();
-                rig.toreinbottoTrainCars[ci].group.getWorldPosition(carWorld);
-                const cd = Math.hypot(carWorld.x - st.x, carWorld.z - st.z);
+                rig.toreinbottoTrainCars[ci].group.getWorldPosition(_tmpCarWorldPos);
+                const cd = Math.hypot(_tmpCarWorldPos.x - st.platformWorldX, _tmpCarWorldPos.z - st.platformWorldZ);
                 if (cd < d) d = cd;
             }
         }
@@ -164,7 +336,6 @@ function getNextDestinationStation(): { st: RailStationDef; dist: number } | nul
     for (let i = 0; i < RAIL_STATIONS.length; i++) {
         const st = RAIL_STATIONS[i];
         if (forbiddenOrigin && st.id === forbiddenOrigin) continue;
-        // If empty, prefer stations that currently have waiting commuters!
         if (_carriedPassengers.length === 0) {
             const hasWaiting = _stationCommuters.some(c => c.stationId === st.id && c.state === 'WAITING');
             if (!hasWaiting) continue;
@@ -227,9 +398,13 @@ function syncTrainPassengerHUD() {
 
     const next = getNextDestinationStation();
     if (_trainHudSubEl) {
-        _trainHudSubEl.textContent = _carriedPassengers.length > 0
-            ? `Stop beside another station platform to disembark!`
-            : `Stop beside any station platform to board commuters!`;
+        if (_doorStayOpenTimer > 0) {
+            _trainHudSubEl.textContent = `Doors Open — Passengers stepping aboard!`;
+        } else {
+            _trainHudSubEl.textContent = _carriedPassengers.length > 0
+                ? `Stop at another station siding to disembark!`
+                : `Pull alongside any station platform to board commuters!`;
+        }
     }
     if (_trainHudNavEl && next) {
         const dx = next.st.x - player.pos.x;
@@ -256,11 +431,14 @@ export function handleMainlandTerminalPassengerExchange() {
         _carriedPassengers.push({
             id: `mainland_${Date.now()}_${b}`,
             name: COMMUTER_NAMES[(b + 4) % COMMUTER_NAMES.length],
+            shirtColor: COAT_COLORS[(b + 2) % COAT_COLORS.length],
+            hairColor: HAIR_COLORS[(b + 1) % HAIR_COLORS.length],
             originStationId: 'mainland_terminal',
             originStationName: 'Mainland Terminal'
         });
         boarded++;
     }
+    syncTrainWindowSeats();
 
     if (disembarked > 0) {
         const cubes = disembarked * 2;
@@ -291,7 +469,36 @@ export function updateTrainPassengers(dt: number, now: number) {
     const nowSec = now * 0.001;
     if (_stationExchangeCooldown > 0) _stationExchangeCooldown = Math.max(0, _stationExchangeCooldown - dt);
 
-    // 1. Animate Commuters on Platforms (Waiting Wave, Boarding Walk, Disembarking Walk, Respawn)
+    animateShinkansenDoors(dt);
+    syncTrainWindowSeats();
+
+    // 1. Animate Disembarking Walkers stepping directly out of Toreinbotto's open coach doorways onto the platform!
+    for (let w = 0; w < _disembarkWalkers.length; w++) {
+        const dw = _disembarkWalkers[w];
+        if (!dw.active) continue;
+        dw.timer += dt;
+        const t = Math.min(1, dw.timer / dw.duration);
+        const smoothT = t * (2 - t);
+        const wx = THREE.MathUtils.lerp(dw.startX, dw.endX, smoothT);
+        const wy = THREE.MathUtils.lerp(dw.startY, dw.endY, smoothT);
+        const wz = THREE.MathUtils.lerp(dw.startZ, dw.endZ, smoothT);
+        dw.rig.root.position.set(wx, wy, wz);
+        dw.rig.root.rotation.y = dw.heading;
+
+        const stride = Math.sin(nowSec * 15.0 + dw.phase) * 0.62;
+        dw.rig.leftLegPivot.rotation.x = stride;
+        dw.rig.rightLegPivot.rotation.x = -stride;
+        dw.rig.leftArmPivot.rotation.x = -stride * 0.6;
+        dw.rig.rightArmPivot.rotation.x = -Math.PI * 0.76;
+        dw.rig.rightArmPivot.rotation.z = Math.sin(nowSec * 10.0 + dw.phase) * 0.32;
+
+        if (t >= 1) {
+            dw.active = false;
+            dw.rig.root.visible = false;
+        }
+    }
+
+    // 2. Animate Station Commuters (Waiting Wave -> Door-Threshold Boarding Walk into Coach -> Window Seat!)
     for (let i = 0; i < _stationCommuters.length; i++) {
         const c = _stationCommuters[i];
         const st = RAIL_STATIONS.find(s => s.id === c.stationId);
@@ -302,8 +509,7 @@ export function updateTrainPassengers(dt: number, now: number) {
         if (c.state === 'WAITING') {
             c.rig.root.visible = distToPlayer < 260;
             if (c.rig.root.visible) {
-                // Enthusiastic wave when Toreinbotto approaches within 65m!
-                const isToreinNear = player.botType === 'TOREINBOTTO' && distToPlayer < 65;
+                const isToreinNear = player.botType === 'TOREINBOTTO' && distToPlayer < 68;
                 if (isToreinNear) {
                     c.rig.rightArmPivot.rotation.x = -Math.PI * 0.78;
                     c.rig.rightArmPivot.rotation.z = Math.sin(nowSec * 9.0 + c.phase) * 0.36 - 0.2;
@@ -320,47 +526,44 @@ export function updateTrainPassengers(dt: number, now: number) {
             }
         } else if (c.state === 'BOARDING') {
             c.animTimer += dt;
-            const t = Math.min(1, c.animTimer / 0.85);
-            const curLX = THREE.MathUtils.lerp(11.5, 8.6, t);
-            const wp = stationLocalToWorld(st, curLX, c.slotZ);
+            // Brief 0.22s pause while pocket doors slide apart, then brisk 1.45s walk across the step-plate right through the open coach doorway!
+            const walkT = Math.max(0, Math.min(1, (c.animTimer - 0.22) / 1.45));
+            const wx = THREE.MathUtils.lerp(c.startX, c.targetDoorX, walkT);
+            const wy = THREE.MathUtils.lerp(c.startY, c.targetDoorY, walkT);
+            const wz = THREE.MathUtils.lerp(c.startZ, c.targetDoorZ, walkT);
+
             c.rig.root.visible = true;
-            c.rig.root.position.set(wp.x, wp.y, wp.z);
-            c.rig.root.rotation.y = st.heading - Math.PI / 2;
-            c.rig.root.scale.setScalar(0.95 * (1 - t * 0.45));
-            const stride = Math.sin(nowSec * 16 + c.phase) * 0.65;
+            c.rig.root.position.set(wx, wy, wz);
+            c.rig.root.rotation.y = Math.atan2(c.targetDoorX - c.startX, c.targetDoorZ - c.startZ);
+            // Keep full commuter size until stepping inside the vestibule (walkT > 0.82), then tuck inside cleanly!
+            const doorTuckScale = walkT > 0.82 ? THREE.MathUtils.lerp(0.95, 0.35, (walkT - 0.82) / 0.18) : 0.95;
+            c.rig.root.scale.setScalar(doorTuckScale);
+
+            const stride = walkT > 0 ? Math.sin(nowSec * 16 + c.phase) * 0.68 : 0;
             c.rig.leftLegPivot.rotation.x = stride;
             c.rig.rightLegPivot.rotation.x = -stride;
             c.rig.leftArmPivot.rotation.x = -stride * 0.7;
             c.rig.rightArmPivot.rotation.x = stride * 0.7;
             c.rig.radioGem.visible = false;
 
-            if (t >= 1) {
+            if (walkT >= 1) {
+                if (c.pendingBoarded && _carriedPassengers.length < MAX_TRAIN_PASSENGERS) {
+                    _carriedPassengers.push({
+                        id: c.id,
+                        name: c.name,
+                        shirtColor: c.shirtColor,
+                        hairColor: c.hairColor,
+                        originStationId: st.id,
+                        originStationName: st.name
+                    });
+                    syncTrainWindowSeats();
+                    sfx.playSpeechPop();
+                }
+                c.pendingBoarded = false;
                 c.state = 'COOLDOWN';
-                c.respawnTimer = 42.0;
+                c.respawnTimer = 38.0;
                 c.rig.root.visible = false;
                 c.rig.root.scale.setScalar(0.95);
-            }
-        } else if (c.state === 'DISEMBARKING') {
-            c.animTimer += dt;
-            const t = Math.min(1, c.animTimer / 1.25);
-            const curLX = THREE.MathUtils.lerp(8.7, 13.2, Math.min(1, t * 1.2));
-            const wp = stationLocalToWorld(st, curLX, c.slotZ);
-            c.rig.root.visible = true;
-            c.rig.root.position.set(wp.x, wp.y, wp.z);
-            c.rig.root.rotation.y = st.heading + Math.PI / 2; // Walk from train onto platform
-            c.rig.root.scale.setScalar(0.95);
-            const stride = Math.sin(nowSec * 14 + c.phase) * 0.55;
-            c.rig.leftLegPivot.rotation.x = stride;
-            c.rig.rightLegPivot.rotation.x = -stride;
-            c.rig.rightArmPivot.rotation.x = -Math.PI * 0.75;
-            c.rig.rightArmPivot.rotation.z = Math.sin(nowSec * 10 + c.phase) * 0.32;
-            c.rig.radioGem.visible = false;
-
-            if (t >= 1) {
-                // Convert disembarked commuter into a fresh waiting commuter after cooldown!
-                c.state = 'COOLDOWN';
-                c.respawnTimer = 28.0;
-                c.rig.root.visible = false;
             }
         } else if (c.state === 'COOLDOWN') {
             c.respawnTimer -= dt;
@@ -380,7 +583,7 @@ export function updateTrainPassengers(dt: number, now: number) {
         }
     }
 
-    // 2. Check Toreinbotto Station Stop for Disembarking & Boarding!
+    // 3. Check Toreinbotto Station Stop on Siding for Door Opening, Disembarking & Boarding!
     const stoppedStation = getNearestStoppedStation();
     if (stoppedStation && _stationExchangeCooldown <= 0) {
         if (_dwellStationId === stoppedStation.id) {
@@ -390,31 +593,48 @@ export function updateTrainPassengers(dt: number, now: number) {
             _dwellTimer = dt;
         }
 
-        if (_dwellTimer >= 0.40) {
+        if (_dwellTimer >= 0.30) {
             _dwellTimer = 0;
-            _stationExchangeCooldown = 3.5;
+            _stationExchangeCooldown = 4.2;
 
-            // Step A: Disembark any onboard passengers from OTHER stations!
-            let disembarkedCount = 0;
-            let lastDisembarkedName = 'Commuter';
+            // Determine which side of Toreinbotto faces the platform (+X right vs -X left)
+            const trainRightX = Math.cos(player.heading);
+            const trainRightZ = -Math.sin(player.heading);
+            const sideDot = trainRightX * stoppedStation.platDirX + trainRightZ * stoppedStation.platDirZ;
+            _activeDoorSide = sideDot >= 0 ? 'RIGHT' : 'LEFT';
+
+            const doorWorldPts = getOpenCoachDoorWorldPositions(stoppedStation, _activeDoorSide);
+
+            // Step A: Disembark any onboard passengers from OTHER stations right out of the open coach doors!
+            const disembarkedList: CarriedTrainPassenger[] = [];
             for (let i = _carriedPassengers.length - 1; i >= 0; i--) {
                 if (_carriedPassengers[i].originStationId !== stoppedStation.id) {
-                    lastDisembarkedName = _carriedPassengers[i].name;
+                    disembarkedList.push(_carriedPassengers[i]);
                     _carriedPassengers.splice(i, 1);
-                    disembarkedCount++;
                 }
             }
+            const disembarkedCount = disembarkedList.length;
 
             if (disembarkedCount > 0) {
-                // Trigger visual disembark walk on available cooldown/waiting slots at this station
-                let triggeredVisuals = 0;
-                for (let k = 0; k < _stationCommuters.length && triggeredVisuals < disembarkedCount; k++) {
-                    const sc = _stationCommuters[k];
-                    if (sc.stationId === stoppedStation.id && sc.state === 'COOLDOWN') {
-                        sc.state = 'DISEMBARKING';
-                        sc.animTimer = 0;
-                        triggeredVisuals++;
-                    }
+                syncTrainWindowSeats();
+                for (let di = 0; di < disembarkedList.length; di++) {
+                    const walker = _disembarkWalkers.find(w => !w.active);
+                    if (!walker) break;
+                    const doorPt = doorWorldPts[di % doorWorldPts.length];
+                    const endSlotZ = (di - 1) * 8.5;
+                    const platEnd = stationLocalToWorld(stoppedStation, 14.2, endSlotZ);
+                    walker.active = true;
+                    walker.timer = -0.18 * di;
+                    walker.duration = 1.65;
+                    walker.startX = doorPt.x;
+                    walker.startY = doorPt.y;
+                    walker.startZ = doorPt.z;
+                    walker.endX = platEnd.x;
+                    walker.endY = platEnd.y;
+                    walker.endZ = platEnd.z;
+                    walker.heading = Math.atan2(platEnd.x - doorPt.x, platEnd.z - doorPt.z);
+                    walker.rig.root.position.set(doorPt.x, doorPt.y, doorPt.z);
+                    walker.rig.root.visible = true;
                 }
 
                 const cubes = disembarkedCount;
@@ -431,7 +651,7 @@ export function updateTrainPassengers(dt: number, now: number) {
                 spawnSparkleGlints(stoppedStation.platformWorldX, stoppedStation.platformDeckY + 2.0, stoppedStation.platformWorldZ, 18);
 
                 triggerNPCSpeech(
-                    lastDisembarkedName,
+                    disembarkedList[0].name,
                     `${stoppedStation.name} Passenger`,
                     `Smooth bullet-train ride to ${stoppedStation.name}! Thank you, Toreinbotto!`,
                     { x: stoppedStation.platformWorldX, y: stoppedStation.platformDeckY, z: stoppedStation.platformWorldZ } as unknown as SpeechTarget,
@@ -439,48 +659,63 @@ export function updateTrainPassengers(dt: number, now: number) {
                 );
             }
 
-            // Step B: Board waiting commuters at this station (up to MAX_TRAIN_PASSENGERS)!
-            let boardedCount = 0;
+            // Step B: Walk waiting commuters across the gap-bridge step-plate directly through the open coach doors!
+            let boardingStarted = 0;
+            const currentPlannedTotal = () => _carriedPassengers.length + _stationCommuters.filter(sc => sc.pendingBoarded).length;
             for (let k = 0; k < _stationCommuters.length; k++) {
-                if (_carriedPassengers.length >= MAX_TRAIN_PASSENGERS) break;
+                if (currentPlannedTotal() >= MAX_TRAIN_PASSENGERS) break;
                 const sc = _stationCommuters[k];
                 if (sc.stationId === stoppedStation.id && sc.state === 'WAITING') {
+                    // Pick the closest open Shinkansen coach doorway to this commuter!
+                    let bestDoor = doorWorldPts[0];
+                    let bestDoorDist = Infinity;
+                    for (let di = 0; di < doorWorldPts.length; di++) {
+                        const dd = Math.hypot(doorWorldPts[di].x - sc.worldX, doorWorldPts[di].z - sc.worldZ);
+                        if (dd < bestDoorDist) {
+                            bestDoorDist = dd;
+                            bestDoor = doorWorldPts[di];
+                        }
+                    }
+
                     sc.state = 'BOARDING';
-                    sc.animTimer = 0;
-                    _carriedPassengers.push({
-                        id: sc.id,
-                        name: sc.name,
-                        originStationId: stoppedStation.id,
-                        originStationName: stoppedStation.name
-                    });
-                    boardedCount++;
+                    sc.animTimer = -0.15 * boardingStarted; // Staggered step-aboard queue!
+                    sc.startX = sc.worldX;
+                    sc.startY = sc.worldY;
+                    sc.startZ = sc.worldZ;
+                    sc.targetDoorX = bestDoor.x;
+                    sc.targetDoorY = bestDoor.y;
+                    sc.targetDoorZ = bestDoor.z;
+                    sc.pendingBoarded = true;
+                    boardingStarted++;
                 }
             }
 
-            if (boardedCount > 0) {
+            if (disembarkedCount > 0 || boardingStarted > 0) {
+                _doorStayOpenTimer = 2.25;
+                player.trainBoardingHoldTimer = 2.15;
                 sfx.playStuntChime();
                 spawnSparkleGlints(stoppedStation.platformWorldX, stoppedStation.platformDeckY + 2.0, stoppedStation.platformWorldZ, 12);
             }
 
-            if (disembarkedCount > 0 && boardedCount > 0) {
+            if (disembarkedCount > 0 && boardingStarted > 0) {
                 showToast(
                     `${stoppedStation.name.toUpperCase()}`,
-                    `${disembarkedCount} Disembarked (+${disembarkedCount * 20} Pts) • ${boardedCount} New Passenger${boardedCount > 1 ? 's' : ''} Boarded!`
+                    `${disembarkedCount} Disembarked (+${disembarkedCount * 9} Pts) • ${boardingStarted} Boarding Coach Doors!`
                 );
             } else if (disembarkedCount > 0) {
                 showToast(
                     `${stoppedStation.name.toUpperCase()} — ARRIVAL`,
-                    `${disembarkedCount} Passenger${disembarkedCount > 1 ? 's' : ''} Disembarked! +${disembarkedCount * 20} Hero Pts • +${disembarkedCount * 12} Energon!`
+                    `${disembarkedCount} Passenger${disembarkedCount > 1 ? 's' : ''} Stepped Ashore! +${disembarkedCount * 9} Hero Pts • +${disembarkedCount} Energon!`
                 );
-            } else if (boardedCount > 0) {
+            } else if (boardingStarted > 0) {
                 showToast(
-                    `ALL ABOARD AT ${stoppedStation.name.toUpperCase()}!`,
-                    `${boardedCount} Passenger${boardedCount > 1 ? 's' : ''} boarded! Stop at another station to drop them off!`
+                    `DOORS OPEN AT ${stoppedStation.name.toUpperCase()}!`,
+                    `${boardingStarted} Passenger${boardingStarted > 1 ? 's' : ''} stepping aboard Toreinbotto!`
                 );
                 triggerNPCSpeech(
                     "TOREINBOTTO",
                     "Shinkansen Express",
-                    `All aboard at ${stoppedStation.name}! Doors closing — next stop ahead!`,
+                    `Mind the gap! Doors open on the platform side — welcome aboard at ${stoppedStation.name}!`,
                     player as unknown as SpeechTarget,
                     false
                 );

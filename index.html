@@ -2292,6 +2292,122 @@
         </div>
     </div>
 
+    <!-- Physical Rescue Bot Garage Entry Prompt (Shown ONLY when standing/driving on the physical Garage Pad!) -->
+    <div id="garage-enter-prompt" class="hidden fixed left-1/2 -translate-x-1/2 z-30 pointer-events-auto" style="bottom: 132px;">
+        <button id="btn-open-garage" class="tactile-btn flex items-center gap-3 px-5 py-3 rounded-2xl border-2 text-white shadow-2xl cursor-pointer" style="background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #0f172a 100%); border-color: #fde047; box-shadow: 0 10px 28px rgba(2, 132, 199, 0.55), 0 0 0 2px rgba(15, 23, 42, 0.7);">
+            <span id="garage-enter-icon" class="w-8 h-8 shrink-0 flex items-center justify-center"></span>
+            <span class="text-left leading-tight">
+                <span class="block text-[10px] font-mono uppercase tracking-wider" style="color: #fde047;">RESCUE BOT GARAGE</span>
+                <span class="block text-sm font-black tracking-wide text-white">ENTER BOT GARAGE</span>
+            </span>
+        </button>
+    </div>
+
+    <!-- Rescue Bot Garage Customizer Modal (Left side stays open for the live 3D Turntable preview!) -->
+    <div id="bot-garage-modal" class="hidden fixed inset-0 z-40 pointer-events-none flex items-center justify-end p-3 sm:p-5 select-none">
+        <!-- Bottom-Left Live 3D Turntable Mode Switcher Dock -->
+        <div class="pointer-events-auto flex flex-col gap-2" style="position: fixed; left: 20px; bottom: 86px; z-index: 50;">
+            <div class="px-3 py-1.5 rounded-xl border text-[10px] font-mono uppercase tracking-wider" style="background: rgba(15, 23, 42, 0.92); border-color: #38bdf8; color: #7dd3fc;">
+                LIVE 3D TURNTABLE PREVIEW
+            </div>
+            <div class="flex items-center gap-2 p-2 rounded-2xl border-2 shadow-2xl" style="background: rgba(15, 23, 42, 0.95); border-color: #334155;">
+                <button class="garage-preview-mode-btn tactile-btn px-3 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer" data-pmode="BOT" style="background: #0284c7; border-color: #67e8f9; color: #ffffff;">BOT</button>
+                <button class="garage-preview-mode-btn tactile-btn px-3 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer" data-pmode="VEHICLE" style="background: #1e293b; border-color: #475569; color: #e2e8f0;">VEHICLE</button>
+                <button class="garage-preview-mode-btn tactile-btn px-3 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer" data-pmode="DINO" style="background: #1e293b; border-color: #475569; color: #e2e8f0;">DINO</button>
+                <button class="garage-preview-mode-btn tactile-btn px-3 py-2 rounded-xl text-xs font-extrabold border-2 cursor-pointer" data-pmode="BOAT" style="background: #1e293b; border-color: #475569; color: #e2e8f0;">BOAT</button>
+            </div>
+        </div>
+
+        <!-- Right-Docked Customizer Control Panel -->
+        <div class="hud-glass border-2 border-cyan-400 rounded-3xl w-full p-4 sm:p-5 text-left shadow-2xl relative max-h-[92vh] flex flex-col pointer-events-auto" style="max-width: 440px; background: rgba(15, 23, 42, 0.96);">
+            <!-- Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/80">
+                <div class="flex items-center gap-2.5">
+                    <div id="garage-modal-icon" class="w-9 h-9 rounded-xl border border-amber-300 flex items-center justify-center p-1" style="background: #1e293b;"></div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white leading-tight">Rescue Bot Garage</h2>
+                        <p class="text-[10px] text-cyan-300 font-mono">Build &amp; Save Up to 6 Custom Bots</p>
+                    </div>
+                </div>
+                <button id="btn-close-garage" class="w-8 h-8 rounded-xl text-white border border-slate-400 flex items-center justify-center font-bold text-base cursor-pointer" style="background: #334155;" title="Close Garage">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Scrollable Builder Controls -->
+            <div class="overflow-y-auto py-3 space-y-3.5 pr-1">
+                <!-- Saved Custom Bot Slots -->
+                <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">GARAGE SLOTS (SAVED TO DEVICE)</div>
+                    <div id="garage-saved-slots" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- Two-Word Hero Name Combiner -->
+                <div class="p-3 rounded-2xl border border-slate-700/80 space-y-2.5" style="background: rgba(30, 41, 59, 0.72);">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-mono uppercase tracking-wider text-cyan-300">HERO CALLSIGN</span>
+                        <button id="btn-garage-random-name" class="tactile-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold text-slate-950 cursor-pointer" style="background: #facc15; border-color: #fef08a;">
+                            <span id="garage-dice-icon" class="w-4 h-4 inline-block"></span>
+                            <span>RANDOMIZE</span>
+                        </button>
+                    </div>
+                    <div id="garage-bot-name-preview" class="text-center text-lg font-black tracking-wide py-1.5 px-3 rounded-xl border text-white" style="background: #0f172a; border-color: #38bdf8;">
+                        THUNDER CLAW
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="flex items-center justify-between gap-1 p-1 rounded-xl border border-slate-700" style="background: #0f172a;">
+                            <button id="btn-word1-prev" class="w-7 h-7 rounded-lg font-black text-white cursor-pointer" style="background: #334155;">◀</button>
+                            <span id="garage-word1-label" class="text-xs font-extrabold text-white truncate">THUNDER</span>
+                            <button id="btn-word1-next" class="w-7 h-7 rounded-lg font-black text-white cursor-pointer" style="background: #334155;">▶</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-1 p-1 rounded-xl border border-slate-700" style="background: #0f172a;">
+                            <button id="btn-word2-prev" class="w-7 h-7 rounded-lg font-black text-white cursor-pointer" style="background: #334155;">◀</button>
+                            <span id="garage-word2-label" class="text-xs font-extrabold text-white truncate">CLAW</span>
+                            <button id="btn-word2-next" class="w-7 h-7 rounded-lg font-black text-white cursor-pointer" style="background: #334155;">▶</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vehicle Mode Picker (6 Unique Vehicles) -->
+                <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">VEHICLE MODE (+ AUTOMATIC CATAMARAN BOAT)</div>
+                    <div id="garage-vehicle-grid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Dino Mode Picker (6 Unique Dinosaurs) -->
+                <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">DINO MODE</div>
+                    <div id="garage-dino-grid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Primary & Secondary Paint Swatches -->
+                <div class="p-3 rounded-2xl border border-slate-700/80 space-y-2.5" style="background: rgba(30, 41, 59, 0.72);">
+                    <div>
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-1.5">PRIMARY ARMOR COLOR</div>
+                        <div id="garage-primary-swatches" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-1.5">SECONDARY ACCENT COLOR</div>
+                        <div id="garage-secondary-swatches" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="pt-3 border-t border-slate-700/80 flex items-center justify-between gap-2">
+                <button id="btn-garage-delete" class="hidden tactile-btn flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl border-2 text-xs font-extrabold text-white cursor-pointer" style="background: #b91c1c; border-color: #fca5a5;" title="Delete Custom Bot">
+                    <span id="garage-delete-icon" class="w-4 h-4 inline-block"></span>
+                </button>
+                <button id="btn-garage-save-buddy" class="tactile-btn flex-1 py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold text-white cursor-pointer" style="background: linear-gradient(135deg, #0284c7, #1e40af); border-color: #7dd3fc;">
+                    SAVE AS BUDDY
+                </button>
+                <button id="btn-garage-save-deploy" class="tactile-btn flex-1 py-2.5 px-3 rounded-xl border-2 text-xs font-black text-slate-950 cursor-pointer" style="background: linear-gradient(135deg, #facc15, #f59e0b); border-color: #fef08a;">
+                    SAVE &amp; DEPLOY
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Settings, Graphics & Controls Modal -->
     <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
         <div class="hud-glass border-2 border-cyan-400 rounded-3xl max-w-xl w-full p-4 sm:p-6 text-left shadow-2xl relative max-h-[92vh] flex flex-col">

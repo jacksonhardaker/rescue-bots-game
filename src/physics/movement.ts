@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { scene } from '../rendering/scene.js';
 import { getTerrainHeight, getSurfaceHeight, isPointInWater, isNearWater, isPointOnRoad, getZoneName, getWaterSurfaceY } from '../world/terrain.js';
 import { isPointOnIceRink } from '../world/seasonal.js';
+import { isBotGarageOpen } from '../world/garage.js';
 import { player, buddyBot, botRigs, input, ramps, stateHolder, worldColliders, queryNearbyColliders, worldState } from '../state/gameState.js';
 import {
     resolveUndergroundCollisions, getUndergroundCameraClamp,
@@ -113,8 +114,13 @@ import { beacons, activeParticles } from '../world/emergencies.js';
 import { getBotScale } from '../bots/botRigs.js';
 import { getBotHiddenVehicleMode, isBotFlyingHiddenVehicle } from '../bots/botMeta.js';
 import {
+    isCustomBot, getCustomBotConfig, isCustomBotFlyingVehicle, isCustomBotFlyingDino,
+    CUSTOM_VEHICLE_SPECS, CUSTOM_DINO_SPECS
+} from '../bots/customBot.js';
+import {
     islandTrain, findNearestRailwayPoint, getRailwayPoseAtDist, railwayTotalDist,
-    RAIL_TRACKS, RAIL_SWITCHES, getTrackPoseOnTrack, type RailTrackId
+    RAIL_TRACKS, RAIL_SWITCHES, getTrackPoseOnTrack,
+    getNearestStationOnTrack, getStationSidingWorldOffset, type RailTrackId
 } from '../world/railway.js';
 import { sunLight } from '../rendering/scene.js';
 import { speakClosestDisasterForNPC } from '../world/npcs.js';
@@ -526,6 +532,8 @@ waypointGroup.add(wpArrowCone);
                 target.closest('#rail-tunnel-hud') ||
                 target.closest('#btn-enter-tunnel') ||
                 target.closest('#btn-rail-switch') ||
+                target.closest('#garage-enter-prompt') ||
+                target.closest('#bot-garage-modal') ||
                 target.closest('#minimap-container')
             );
         }
@@ -657,6 +665,15 @@ waypointGroup.add(wpArrowCone);
             const isUnderground = worldState.activeArea === 'UNDERGROUND';
             if (player.drillEquipTimer > 0) player.drillEquipTimer = Math.max(0, player.drillEquipTimer - dt);
 
+            // While the Rescue Bot Garage customizer is open, pause movement & let the Garage turntable camera frame the live preview
+            if (isBotGarageOpen()) {
+                player.speed = 0;
+                player.hasWaypoint = false;
+                if (waypointGroup) waypointGroup.visible = false;
+                activePointerDown = false;
+                return;
+            }
+
             // While drilling into or out of the underground caverns, lock controls & frame borehole action
             if (worldState.drillAnim && worldState.drillAnim.active) {
                 player.speed = 0;
@@ -697,6 +714,16 @@ waypointGroup.add(wpArrowCone);
             if (isActionActive('backward')) moveY -= 1;
             if (isActionActive('left')) moveX -= 1;
             if (isActionActive('right')) moveX += 1;
+
+            // Hold Toreinbotto smoothly stationary at the station curb while coach doors are open & commuters step aboard!
+            if ((player.trainBoardingHoldTimer || 0) > 0) {
+                player.trainBoardingHoldTimer = Math.max(0, (player.trainBoardingHoldTimer || 0) - dt);
+                if (player.botType === 'TOREINBOTTO' && player.mode === 'VEHICLE' && player.onRailwayTrack) {
+                    moveX = 0;
+                    moveY = 0;
+                    player.speed = 0;
+                }
+            }
 
             // While dumping a dumpster into Salvage's compactor hopper, hold bot stationary
             if (player.dumpsterTimer > 0) {
@@ -766,6 +793,8 @@ waypointGroup.add(wpArrowCone);
                 (player.botType === 'BLADES' && player.mode === 'DINO') ||
                 (player.botType === 'BLADES' && player.mode === 'VEHICLE' && !isWaterBoat) ||
                 (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW') && !isWaterBoat) ||
+                (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE' && !isWaterBoat) ||
+                (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                 isBotFlyingHiddenVehicle(player.botType, player.mode)
             );
             const isHighTideWaterVeh = (player.botType === 'HIGHTIDE' && player.mode === 'VEHICLE');
@@ -805,11 +834,21 @@ waypointGroup.add(wpArrowCone);
                     else if (player.botType === 'OPTIMUS') maxSpeed = hasBoost ? 68 : (onRoad ? 52 : 40);
                     else if (player.botType === 'HEATWAVE') maxSpeed = hasBoost ? 58 : (onRoad ? 46 : 36);
                     else if (player.botType === 'SALVAGE') maxSpeed = hasBoost ? 56 : (onRoad ? 44 : 34);
+                    else if (isCustomBot(player.botType)) {
+                        const cCfg = getCustomBotConfig(player.botType);
+                        const vSpec = cCfg ? CUSTOM_VEHICLE_SPECS[cCfg.vehicleType] : CUSTOM_VEHICLE_SPECS.EXCAVATOR;
+                        maxSpeed = hasBoost ? vSpec.boostSpeed : (onRoad ? vSpec.roadSpeed : vSpec.offRoadSpeed);
+                    }
                     else maxSpeed = hasBoost ? 54 : (onRoad ? 42 : 34); // Boulder
                 }
             } else if (player.mode === 'DINO') {
                 // Dinobots excel off-road as well as on highways!
-                if (player.botType === 'BLURR') maxSpeed = hasBoost ? 86 : 68; // Gallimimus supersonic sprint!
+                if (isCustomBot(player.botType)) {
+                    const cCfg = getCustomBotConfig(player.botType);
+                    const dSpec = cCfg ? CUSTOM_DINO_SPECS[cCfg.dinoType] : CUSTOM_DINO_SPECS.CARNOTAURUS;
+                    maxSpeed = hasBoost ? dSpec.boostSpeed : dSpec.speed;
+                }
+                else if (player.botType === 'BLURR') maxSpeed = hasBoost ? 86 : 68; // Gallimimus supersonic sprint!
                 else if (player.botType === 'STARSPEED') maxSpeed = hasBoost ? 84 : 66; // Spinosaurus cosmic sprint!
                 else if (player.botType === 'QUICKSHADOW') maxSpeed = hasBoost ? 82 : 64; // Dilophosaur stealth sprint
                 else if (player.botType === 'TOREINBOTTO') maxSpeed = hasBoost ? 84 : 64; // Parasaurolophus sonic sprint!
@@ -1026,12 +1065,48 @@ waypointGroup.add(wpArrowCone);
                     }
                 }
 
+                // Gentle station-centering assist when coasting to a stop at a passenger station so all 3 Shinkansen cars frame the platform!
+                const nearStPre = getNearestStationOnTrack(curTrackId, nextTrackDist);
+                if (nearStPre && Math.abs(nearStPre.arcDelta) < 20.0 && moveY === 0 && !player.hasWaypoint && Math.abs(player.speed) < 5.5) {
+                    const idealLeadOffset = curDir * 10.5;
+                    const errToIdeal = idealLeadOffset - nearStPre.arcDelta;
+                    if (Math.abs(errToIdeal) > 0.25 && Math.abs(errToIdeal) < 16.0) {
+                        nextTrackDist += Math.sign(errToIdeal) * Math.min(Math.abs(errToIdeal), dt * 6.5);
+                        if (curTrack.closed) {
+                            nextTrackDist = ((nextTrackDist % curTrack.totalDist) + curTrack.totalDist) % curTrack.totalDist;
+                        }
+                    }
+                }
+
                 player.trackDist = nextTrackDist;
                 const railPose = getTrackPoseOnTrack(curTrackId, nextTrackDist, curDir);
 
-                // Holographic Parallel Passing Siding around "The Griffin Rock Express" (only on MAIN_LOOP)
+                // Station Platform Siding Pull-Over (smoothly steers Toreinbotto onto the +6.55m siding track beside the platform!)
+                const stInfo = getNearestStationOnTrack(curTrackId, nextTrackDist);
+                let targetSidingBlend = 0.0;
+                if (stInfo && Math.abs(stInfo.arcDelta) < 40.0) {
+                    const wpTargetsStation = player.hasWaypoint && Math.hypot(player.waypoint.x - stInfo.station.x, player.waypoint.z - stInfo.station.z) < 44.0;
+                    const slowingOrStopped = Math.abs(player.speed) < 34.0 || moveY <= 0 || (player.trainBoardingHoldTimer || 0) > 0;
+                    if (slowingOrStopped || wpTargetsStation || (player.stationSidingBlend || 0) > 0.35) {
+                        targetSidingBlend = 1.0;
+                    }
+                }
+                player.stationSidingBlend = THREE.MathUtils.lerp(
+                    player.stationSidingBlend || 0,
+                    targetSidingBlend,
+                    Math.min(1, dt * (targetSidingBlend > 0.5 ? 3.4 : 2.6))
+                );
+                const sidingOff = getStationSidingWorldOffset(
+                    curTrackId,
+                    nextTrackDist,
+                    railPose.heading,
+                    curDir,
+                    player.stationSidingBlend || 0
+                );
+
+                // Holographic Parallel Passing Siding around "The Griffin Rock Express" (only on MAIN_LOOP when not already on a station siding)
                 let nearExpressTrain = false;
-                if (curTrackId === 'MAIN_LOOP' && moveTrain && moveTrain.cars.length > 0) {
+                if (curTrackId === 'MAIN_LOOP' && sidingOff.lateralMeters < 2.0 && moveTrain && moveTrain.cars.length > 0) {
                     const checkOffsets = [0, 12.1, 23.7];
                     for (let oi = 0; oi < checkOffsets.length && !nearExpressTrain; oi++) {
                         const oDist = (((nextTrackDist - curDir * checkOffsets[oi]) % railwayTotalDist) + railwayTotalDist) % railwayTotalDist;
@@ -1059,15 +1134,15 @@ waypointGroup.add(wpArrowCone);
                     }
                 }
 
-                // Right-hand lateral normal vector for holographic passing siding
+                // Right-hand lateral normal vector for holographic passing siding + station platform siding offset
                 const rightX = Math.cos(railPose.heading);
                 const rightZ = -Math.sin(railPose.heading);
                 const passOff = player.railPassingOffset || 0;
 
-                player.pos.x = railPose.x + rightX * passOff;
-                player.pos.z = railPose.z + rightZ * passOff;
+                player.pos.x = railPose.x + rightX * passOff + sidingOff.dx;
+                player.pos.z = railPose.z + rightZ * passOff + sidingOff.dz;
                 player.pos.y = passOff > 0.1 ? Math.max(railPose.y, getSurfaceHeight(player.pos.x, player.pos.z) + 0.22) : railPose.y;
-                player.heading = railPose.heading;
+                player.heading = railPose.heading + sidingOff.turnoutYaw;
                 pState.pitch = THREE.MathUtils.lerp(pState.pitch || 0, railPose.pitch, Math.min(1, dt * 8.0));
                 pState.roll = 0;
                 player.vy = 0;

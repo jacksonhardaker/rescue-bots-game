@@ -8,7 +8,7 @@ import {
 import { texWindshieldCyan } from '../rendering/textures.js';
 import { makeTrainBogie } from '../world/railwayModels.js';
 import { buildToreinbottoBoat } from './botBoats.js';
-import type { BotRig } from '../types/game.js';
+import type { BotRig, TrainCoachDoorSet, TrainWindowSeatSlot } from '../types/game.js';
 
 export function buildToreinbotto(parts: BotRig) {
     // Classic Trainbot Shouki / Tokaido Shinkansen 0-Series Palette
@@ -19,6 +19,110 @@ export function buildToreinbotto(parts: BotRig) {
     const matGold = new THREE.MeshToonMaterial({ color: 0xfacc15, gradientMap: toonGrad3 });
     const matSilverFace = new THREE.MeshToonMaterial({ color: 0xe2e8f0, gradientMap: toonGrad3 });
     const matCabGlass = new THREE.MeshBasicMaterial({ map: texWindshieldCyan });
+    const matPassengerGlass = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.44 });
+    const matVestibuleFloor = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: toonGrad3 });
+    const matVestibuleGlow = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const matStepPlate = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const doorSets: TrainCoachDoorSet[] = [];
+    const windowSeats: TrainWindowSeatSlot[] = [];
+
+    const addSlidingDoorPair = (parentGroup: THREE.Group, doorCenterZ: number) => {
+        // Warm illuminated vestibule interior visible whenever the pocket doors slide apart!
+        const vestBack = new THREE.Mesh(new THREE.BoxGeometry(3.16, 1.82, 1.34), matVestibuleFloor);
+        vestBack.position.set(0, 2.02, doorCenterZ);
+        const vestLight = new THREE.Mesh(new THREE.BoxGeometry(3.22, 1.62, 1.18), matVestibuleGlow);
+        vestLight.position.set(0, 2.06, doorCenterZ);
+        vestLight.userData.noOutline = true;
+        parentGroup.add(vestBack, vestLight);
+
+        ([-1, 1] as const).forEach((sNum) => {
+            const sideLabel: 'LEFT' | 'RIGHT' = sNum < 0 ? 'LEFT' : 'RIGHT';
+            const leafX = sNum * 1.77;
+
+            const makeLeaf = (zOff: number): THREE.Group => {
+                const leafG = new THREE.Group();
+                leafG.position.set(leafX, 2.02, doorCenterZ + zOff);
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.82, 0.68), matWhite);
+                const band = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.69), matCobalt);
+                band.position.y = 0.28;
+                const trim = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.10, 0.69), matGold);
+                trim.position.y = -0.18;
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.42), matCabGlass);
+                win.position.y = 0.34;
+                win.userData.noOutline = true;
+                leafG.add(panel, band, trim, win);
+                parentGroup.add(leafG);
+                return leafG;
+            };
+
+            const fwdZ = doorCenterZ + 0.35;
+            const aftZ = doorCenterZ - 0.35;
+            const doorLeafFwd = makeLeaf(0.35);
+            const doorLeafAft = makeLeaf(-0.35);
+
+            // Retractable gap-bridge boarding step-plate at platform deck height (y = 1.04)
+            const stepGroup = new THREE.Group();
+            const baseStepX = sNum * 1.25;
+            stepGroup.position.set(baseStepX, 1.04, doorCenterZ);
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.10, 1.32), matStepPlate);
+            plate.userData.noOutline = true;
+            const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.34), matCyanGlow);
+            edgeGlow.position.set(sNum * 0.36, 0.02, 0);
+            edgeGlow.userData.noOutline = true;
+            stepGroup.add(plate, edgeGlow);
+            parentGroup.add(stepGroup);
+
+            doorSets.push({
+                side: sideLabel,
+                doorLeafFwd,
+                doorLeafAft,
+                baseFwdZ: fwdZ,
+                baseAftZ: aftZ,
+                stepPlate: stepGroup,
+                baseStepX
+            });
+        });
+    };
+
+    const addWindowWithSeat = (parentGroup: THREE.Group, wz: number, addSeatSlot: boolean) => {
+        // Warm cabin interior backdrop + translucent glass on both flanks so seated commuters are clearly visible!
+        const cabinBackdrop = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.60, 0.98), matVestibuleGlow);
+        cabinBackdrop.position.set(0, 2.42, wz);
+        cabinBackdrop.userData.noOutline = true;
+        parentGroup.add(cabinBackdrop);
+
+        [-1.79, 1.79].forEach(wx => {
+            const pWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 1.05), matPassengerGlass);
+            pWin.position.set(wx, 2.42, wz);
+            pWin.userData.noOutline = true;
+            parentGroup.add(pWin);
+        });
+
+        if (addSeatSlot && windowSeats.length < 8) {
+            const seatGroup = new THREE.Group();
+            seatGroup.visible = false;
+            const torsoMat = new THREE.MeshToonMaterial({ color: 0x2563eb, gradientMap: toonGrad3 });
+            const hairMat = new THREE.MeshToonMaterial({ color: 0x451a03, gradientMap: toonGrad3 });
+            const skinMat = new THREE.MeshToonMaterial({ color: 0xfde68a, gradientMap: toonGrad3 });
+
+            // Render visible passenger figure on both window flanks of this row so they're visible from either platform side!
+            [-1.46, 1.46].forEach(px => {
+                const pFig = new THREE.Group();
+                pFig.position.set(px, 2.28, wz);
+                const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.58), torsoMat);
+                shoulders.position.y = -0.06;
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.36), skinMat);
+                head.position.y = 0.24;
+                const hair = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.38), hairMat);
+                hair.position.y = 0.38;
+                pFig.add(shoulders, head, hair);
+                seatGroup.add(pFig);
+            });
+
+            parentGroup.add(seatGroup);
+            windowSeats.push({ group: seatGroup, torsoMat, hairMat });
+        }
+    };
     const matHeadlight = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     const matTailRed = new THREE.MeshBasicMaterial({ color: 0xf87171 });
     const matCyanGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
@@ -226,15 +330,11 @@ export function buildToreinbotto(parts: BotRig) {
     goldAccentLine.position.set(0, 1.78, -0.55);
     trainShell.add(blueWindowBand, blueSkirtStripe, goldAccentLine);
 
-    // Illuminated Side Passenger Windows (both flanks)
-    [-3.6, -2.0, -0.4, 1.2, 2.8].forEach(wz => {
-        [-1.79, 1.79].forEach(wx => {
-            const pWin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 1.05), matCabGlass);
-            pWin.position.set(wx, 2.42, wz);
-            pWin.userData.noOutline = true;
-            trainShell.add(pWin);
-        });
+    // Translucent Side Passenger Windows + Visible Passenger Seats + Sliding Pocket Doors on Lead Car
+    [-3.8, -0.5, 1.1, 2.7].forEach((wz, idx) => {
+        addWindowWithSeat(trainShell, wz, idx === 1 || idx === 2);
     });
+    addSlidingDoorPair(trainShell, -2.15);
 
     // Iconic Shinkansen 0-Series Rounded Bullet Nose Cone (+Z forward!)
     const noseLower = new THREE.Mesh(new THREE.SphereGeometry(1.72, 18, 14), matWhite);
@@ -356,16 +456,12 @@ export function buildToreinbotto(parts: BotRig) {
         cGold.position.set(0, 1.78, bodyZ);
         car.add(cWinBand, cSkirt, cGold);
 
-        // Illuminated Side Passenger Windows (both flanks)
-        const winZs = isTailCar ? [-2.6, -1.0, 0.6, 2.2, 3.8] : [-3.8, -2.2, -0.6, 1.0, 2.6, 4.2];
-        winZs.forEach(wz => {
-            [-1.79, 1.79].forEach(wx => {
-                const pWin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 1.05), matCabGlass);
-                pWin.position.set(wx, 2.42, wz);
-                pWin.userData.noOutline = true;
-                car.add(pWin);
-            });
+        // Translucent Side Passenger Windows + Visible Passenger Seats + Sliding Coach Doors
+        const winZs = isTailCar ? [-2.5, -0.9, 2.3, 3.8] : [-3.8, -2.2, 1.3, 2.9, 4.3];
+        winZs.forEach((wz, wIdx) => {
+            addWindowWithSeat(car, wz, wIdx < 3);
         });
+        addSlidingDoorPair(car, isTailCar ? 0.75 : -0.45);
 
         // Roof HVAC Equipment Pods
         [-2.2, 2.2].forEach(hz => {
@@ -419,6 +515,8 @@ export function buildToreinbotto(parts: BotRig) {
         { group: coachCar, offset: 12.1 },
         { group: tailCar, offset: 23.7 }
     ];
+    parts.trainDoorSets = doorSets;
+    parts.trainWindowSeats = windowSeats;
 
     // =========================================================================
     // 6. DINO MODE: SONIC-CREST PARASAUROLOPHUS (Free-Roaming Off-Track Dino!)

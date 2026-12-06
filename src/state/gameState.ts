@@ -66,6 +66,8 @@ export const player: PlayerState = {
     trackDist: 0,
     trackDir: 1,
     railPassingOffset: 0,
+    stationSidingBlend: 0,
+    trainBoardingHoldTimer: 0,
     railWhistleCooldown: 0,
     railTunnelCooldown: 0,
     airBlend: 0,

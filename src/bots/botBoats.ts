@@ -1302,6 +1302,18 @@ export function animateBotBoatMorph(rig: BoatBotRig, boatMorph: number, now: num
             }
             break;
         }
+
+        default: {
+            const customHulls = rig.customBoatHulls as THREE.Object3D | undefined;
+            const customCabin = rig.customBoatCabin as THREE.Object3D | undefined;
+            if (customHulls) {
+                customHulls.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, tDeploy));
+            }
+            if (customCabin) {
+                customCabin.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, THREE.MathUtils.smoothstep(b, 0.18, 0.92)));
+            }
+            break;
+        }
     }
 }
 

@@ -72,6 +72,17 @@ function buildPopulatedNonDefaultSave(): ProgressionData {
                 populated[key] = [counter++, counter++];
             } else if (key === 'collectedCrests') {
                 populated[key] = ['CREST_ALPHA', 42];
+            } else if (key === 'customBots') {
+                populated.customBots = [{
+                    id: 'CUSTOM_1',
+                    firstName: 'THUNDER',
+                    secondName: 'CLAW',
+                    vehicleType: 'EXCAVATOR',
+                    dinoType: 'CARNOTAURUS',
+                    primaryColor: '#0284c7',
+                    secondaryColor: '#facc15',
+                    createdAt: 1700000000000
+                }];
             } else {
                 populated[key] = [`${key}_A`, `${key}_B`];
             }
@@ -286,5 +297,71 @@ describe('Progression Schema Migrations & Backwards Compatibility', () => {
         assert.equal(withActivity.totalPassengersDelivered, 3);
         assert.equal(withActivity.totalRefuseDumps, 2);
         assert.equal(getHeroPoints(withActivity), basePts + 3 * 4 + 2 * 6);
+    });
+
+    it('preserves customBots across normalization, preserves active CUSTOM_1/CUSTOM_2 bots, and sanitizes invalid entries', () => {
+        const legacy = normalizeProgressionData({ saveVersion: 4 });
+        assert.deepEqual(legacy.customBots, []);
+
+        const basePts = getHeroPoints(legacy);
+        const withCustom = normalizeProgressionData({
+            saveVersion: 4,
+            playerBotType: 'CUSTOM_1',
+            buddyBotType: 'CUSTOM_2',
+            customBots: [
+                {
+                    id: 'CUSTOM_1',
+                    firstName: 'THUNDER',
+                    secondName: 'CLAW',
+                    vehicleType: 'EXCAVATOR',
+                    dinoType: 'CARNOTAURUS',
+                    primaryColor: '#0284c7',
+                    secondaryColor: '#facc15',
+                    createdAt: 1700000000000
+                },
+                {
+                    id: 'CUSTOM_2',
+                    firstName: 'SKY',
+                    secondName: 'WING',
+                    vehicleType: 'TWIN_PROP_PLANE',
+                    dinoType: 'QUETZALCOATLUS',
+                    primaryColor: '#dc2626',
+                    secondaryColor: '#f8fafc',
+                    createdAt: 1700000001000
+                },
+                null,
+                'not-an-object',
+                {
+                    id: 'INVALID_ID',
+                    firstName: 'BAD',
+                    secondName: 'BOT',
+                    vehicleType: 'INVALID',
+                    dinoType: 'INVALID',
+                    primaryColor: 'not-hex',
+                    secondaryColor: 'not-hex'
+                }
+            ]
+        });
+
+        assert.equal(withCustom.customBots.length, 3);
+        assert.equal(withCustom.playerBotType, 'CUSTOM_1');
+        assert.equal(withCustom.buddyBotType, 'CUSTOM_2');
+        assert.equal(withCustom.customBots[0].vehicleType, 'EXCAVATOR');
+        assert.equal(withCustom.customBots[1].dinoType, 'QUETZALCOATLUS');
+        assert.equal(withCustom.customBots[2].id, 'CUSTOM_3');
+        assert.equal(withCustom.customBots[2].vehicleType, 'EXCAVATOR');
+        assert.equal(withCustom.customBots[2].dinoType, 'CARNOTAURUS');
+        assert.equal(withCustom.customBots[2].primaryColor, '#ef4444');
+        assert.equal(getHeroPoints(withCustom), basePts + 3 * 8);
+
+        // If saved active playerBotType points to a deleted custom bot, safely fall back to BOULDER
+        const missingCustom = normalizeProgressionData({
+            saveVersion: 4,
+            playerBotType: 'CUSTOM_9',
+            buddyBotType: 'CUSTOM_8',
+            customBots: []
+        });
+        assert.equal(missingCustom.playerBotType, 'BOULDER');
+        assert.equal(missingCustom.buddyBotType, 'HEATWAVE');
     });
 });

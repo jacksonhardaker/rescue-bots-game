@@ -269,6 +269,8 @@ export interface RailStationDef {
     y: number;
     z: number;
     heading: number;
+    platDirX: number;
+    platDirZ: number;
     platformWorldX: number;
     platformWorldZ: number;
     platformDeckY: number;
@@ -277,6 +279,7 @@ export interface RailStationDef {
     group?: THREE.Group;
 }
 
+export const STATION_SIDING_OFFSET = 6.55;
 export const RAIL_STATIONS: RailStationDef[] = [];
 
 function computeSmoothedTrackElevations(
@@ -601,6 +604,85 @@ export function getTrackPoseOnTrack(trackId: RailTrackId, targetDist: number, di
         z: p.z,
         heading,
         pitch
+    };
+}
+
+export function getNearestStationOnTrack(
+    trackId: RailTrackId,
+    arcDist: number
+): { station: RailStationDef; arcDelta: number } | null {
+    const track = RAIL_TRACKS[trackId];
+    if (!track || RAIL_STATIONS.length === 0) return null;
+    const len = track.totalDist || 1;
+
+    let bestSt: RailStationDef | null = null;
+    let bestDelta = Infinity;
+    for (let i = 0; i < RAIL_STATIONS.length; i++) {
+        const st = RAIL_STATIONS[i];
+        if (st.trackId !== trackId) continue;
+        let delta = arcDist - st.distOnTrack;
+        if (track.closed) {
+            while (delta > len * 0.5) delta -= len;
+            while (delta < -len * 0.5) delta += len;
+        }
+        if (Math.abs(delta) < Math.abs(bestDelta)) {
+            bestDelta = delta;
+            bestSt = st;
+        }
+    }
+    return bestSt ? { station: bestSt, arcDelta: bestDelta } : null;
+}
+
+export function getStationSidingWorldOffset(
+    trackId: RailTrackId,
+    arcDist: number,
+    carHeading: number,
+    dir: number,
+    sidingBlend: number
+): {
+    dx: number;
+    dz: number;
+    turnoutYaw: number;
+    lateralMeters: number;
+    station: RailStationDef | null;
+    platformOnRight: boolean;
+} {
+    const found = getNearestStationOnTrack(trackId, arcDist);
+    if (!found) {
+        return { dx: 0, dz: 0, turnoutYaw: 0, lateralMeters: 0, station: null, platformOnRight: true };
+    }
+    const { station: st, arcDelta } = found;
+    const carRightX = Math.cos(carHeading);
+    const carRightZ = -Math.sin(carHeading);
+    const sideDot = carRightX * st.platDirX + carRightZ * st.platDirZ;
+    const platformOnRight = sideDot >= 0;
+    const sideSign = platformOnRight ? 1 : -1;
+
+    const u = Math.abs(arcDelta);
+    if (u >= 39 || sidingBlend <= 0.001) {
+        return { dx: 0, dz: 0, turnoutYaw: 0, lateralMeters: 0, station: st, platformOnRight };
+    }
+
+    let spatial = 1.0;
+    let dSpatial_dArcDelta = 0.0;
+    if (u > 22) {
+        const t = (u - 22) / 17;
+        spatial = 1.0 - t * t * (3.0 - 2.0 * t);
+        const dSmooth_du = (6.0 * t * (1.0 - t)) / 17.0;
+        dSpatial_dArcDelta = -(arcDelta >= 0 ? 1 : -1) * dSmooth_du;
+    }
+
+    const lateralMeters = STATION_SIDING_OFFSET * spatial * sidingBlend;
+    const travelSign = dir >= 0 ? 1 : -1;
+    const turnoutYaw = Math.atan2(STATION_SIDING_OFFSET * dSpatial_dArcDelta * travelSign * sideSign * sidingBlend, 1.0);
+
+    return {
+        dx: st.platDirX * lateralMeters,
+        dz: st.platDirZ * lateralMeters,
+        turnoutYaw,
+        lateralMeters,
+        station: st,
+        platformOnRight
     };
 }
 
@@ -972,6 +1054,8 @@ export function buildRailTunnelPortal() {
                 y: stY,
                 z: chosenMid.z,
                 heading: chosenHeading,
+                platDirX: rightX,
+                platDirZ: rightZ,
                 platformWorldX: chosenMid.x + rightX * 12.2,
                 platformWorldZ: chosenMid.z + rightZ * 12.2,
                 platformDeckY: stY + 1.26,

@@ -1,6 +1,67 @@
 // Persistent Save Data & Progression Architecture (V4 Migration Pipeline)
 // Preserves progress across V1-V3 formats and release version bumps.
-import type { BotMetaEntry, PlayerState, BuddyBotState } from '../types/game.js';
+import type {
+    BotMetaEntry, PlayerState, BuddyBotState,
+    CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype
+} from '../types/game.js';
+
+export const MAX_CUSTOM_BOTS = 6;
+export const VALID_CUSTOM_VEHICLES: readonly CustomVehicleArchetype[] = [
+    'EXCAVATOR', 'TOW_WRECKER', 'DUNE_BUGGY', 'SNOWPLOW', 'CEMENT_MIXER', 'TWIN_PROP_PLANE'
+];
+export const VALID_CUSTOM_DINOS: readonly CustomDinoArchetype[] = [
+    'PACHYCEPHALOSAURUS', 'CARNOTAURUS', 'THERIZINOSAURUS', 'STYRACOSAURUS', 'DIMETRODON', 'QUETZALCOATLUS'
+];
+
+export function sanitizeCustomBotList(rawVal: unknown): CustomBotConfig[] {
+    if (!Array.isArray(rawVal)) return [];
+    const out: CustomBotConfig[] = [];
+    const seenIds = new Set<string>();
+    const hexRe = /^#[0-9a-fA-F]{6}$/;
+
+    for (let i = 0; i < rawVal.length && out.length < MAX_CUSTOM_BOTS; i++) {
+        const item = rawVal[i];
+        if (!item || typeof item !== 'object') continue;
+        const rec = item as Record<string, unknown>;
+        const rawId = typeof rec.id === 'string' && /^CUSTOM_[1-9]\d*$/.test(rec.id) ? rec.id : `CUSTOM_${out.length + 1}`;
+        if (seenIds.has(rawId)) continue;
+
+        const firstName = typeof rec.firstName === 'string' && /^[A-Z]{2,14}$/.test(rec.firstName.toUpperCase())
+            ? rec.firstName.toUpperCase()
+            : 'QUICK';
+        const secondName = typeof rec.secondName === 'string' && /^[A-Z]{2,14}$/.test(rec.secondName.toUpperCase())
+            ? rec.secondName.toUpperCase()
+            : 'SHADOW';
+        const vehicleType: CustomVehicleArchetype = typeof rec.vehicleType === 'string' && (VALID_CUSTOM_VEHICLES as readonly string[]).includes(rec.vehicleType)
+            ? (rec.vehicleType as CustomVehicleArchetype)
+            : 'EXCAVATOR';
+        const dinoType: CustomDinoArchetype = typeof rec.dinoType === 'string' && (VALID_CUSTOM_DINOS as readonly string[]).includes(rec.dinoType)
+            ? (rec.dinoType as CustomDinoArchetype)
+            : 'CARNOTAURUS';
+        const primaryColor = typeof rec.primaryColor === 'string' && hexRe.test(rec.primaryColor)
+            ? rec.primaryColor.toLowerCase()
+            : '#ef4444';
+        const secondaryColor = typeof rec.secondaryColor === 'string' && hexRe.test(rec.secondaryColor)
+            ? rec.secondaryColor.toLowerCase()
+            : '#facc15';
+        const createdAt = typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) && rec.createdAt > 0
+            ? Math.floor(rec.createdAt)
+            : 1700000000000;
+
+        seenIds.add(rawId);
+        out.push({
+            id: rawId,
+            firstName,
+            secondName,
+            vehicleType,
+            dinoType,
+            primaryColor,
+            secondaryColor,
+            createdAt
+        });
+    }
+    return out;
+}
 
 export const RELEASE_VERSION = '2026.11.02.6';
 export const CURRENT_SAVE_VERSION = 4;
@@ -40,6 +101,7 @@ export interface ProgressionData {
     totalPatientsDelivered: number;
     totalPassengersDelivered: number;
     totalRefuseDumps: number;
+    customBots: CustomBotConfig[];
     weatherMode: string;
     playerPosition: { x: number; y: number; z: number; heading: number } | null;
     completedMissions: number[];
@@ -122,6 +184,7 @@ export function createDefaultProgression(): ProgressionData {
         totalPatientsDelivered: 0,
         totalPassengersDelivered: 0,
         totalRefuseDumps: 0,
+        customBots: [],
         weatherMode: 'SUNNY',
         playerPosition: null,
         completedMissions: [],
@@ -225,14 +288,16 @@ export function normalizeProgressionData(
     const defaults = createDefaultProgression();
     const out: ProgressionData = createDefaultProgression();
     const botMeta = options.BOT_METADATA || (typeof window !== 'undefined' ? window.BOT_METADATA : undefined) || {};
+    out.customBots = sanitizeCustomBotList(raw.customBots);
+    const validCustomIds = new Set(out.customBots.map(cb => cb.id));
 
     for (const key of Object.keys(defaults)) {
-        if (key === 'saveVersion' || key === 'releaseVersion') continue;
+        if (key === 'saveVersion' || key === 'releaseVersion' || key === 'customBots') continue;
         const defVal = defaults[key];
         const rawVal = raw[key];
 
         if (key === 'playerBotType' || key === 'buddyBotType') {
-            if (typeof rawVal === 'string' && (botMeta[rawVal] || ALL_PLAYABLE_BOTS.includes(rawVal))) {
+            if (typeof rawVal === 'string' && (botMeta[rawVal] || ALL_PLAYABLE_BOTS.includes(rawVal) || validCustomIds.has(rawVal))) {
                 out[key] = rawVal;
             }
             continue;
@@ -384,7 +449,8 @@ export function getHeroPoints(prog = progression) {
         + (prog.saturnRacesCompleted || 0) * 10;
     const hospitalPts = (prog.totalPatientsDelivered || 0) * 5;
     const transitAndRecyclePts = (prog.totalPassengersDelivered || 0) * 4 + (prog.totalRefuseDumps || 0) * 6;
-    return (prog.totalEnergonCubes || 0) + (prog.totalEmergenciesResolved || 0) * 3 + (prog.totalStuntsCompleted || 0) + landmarkPts + crestPts + allyPts + cavernLandmarkPts + cavernGemPts + sigmaPts + spacePts + moonPts + solarPts + hospitalPts + transitAndRecyclePts;
+    const customBotPts = Array.isArray(prog.customBots) ? prog.customBots.length * 8 : 0;
+    return (prog.totalEnergonCubes || 0) + (prog.totalEmergenciesResolved || 0) * 3 + (prog.totalStuntsCompleted || 0) + landmarkPts + crestPts + allyPts + cavernLandmarkPts + cavernGemPts + sigmaPts + spacePts + moonPts + solarPts + hospitalPts + transitAndRecyclePts + customBotPts;
 }
 
 export function getRescueStarRank(prog = progression) {

@@ -572,6 +572,7 @@ import type { RampItem } from "../types/game.js";
             if (Math.hypot(x + 110, z - 1150) < 35) return "HARBOR CRANE YARD";
             if (Math.hypot(x + 1250, z - 65) < 55) return "DOC GREENE'S TESTING YARD";
             if (Math.hypot(x - 36, z - (-45)) < 24) return "HQ LAUNCH CATAPULT";
+            if (Math.hypot(x - 42, z - (-90)) < 24) return "RESCUE BOT GARAGE";
             if (Math.hypot(x - (-92), z - (-15)) < 26) return "FIREHOUSE ROBO-WASH";
             if (Math.hypot(x - 96, z - (-86)) < 48) return "GRIFFIN ROCK GENERAL HOSPITAL";
             if (Math.hypot(x - 485, z - 295) < 56) return "GRIFFIN ROCK REFUSE CENTER";

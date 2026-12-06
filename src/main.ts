@@ -25,6 +25,7 @@ import { initDumpsters, activeTrashCans } from './world/dumpsters.js';
 import { initRefuseCenter, REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from './world/refuseCenter.js';
 import { initTrainPassengers, getCarriedTrainPassengerCount } from './world/trainPassengers.js';
 import { initSeasonalWorld, ICE_RINK_POS, XMAS_TREE_POS } from './world/seasonal.js';
+import { initBotGarage, openBotGarage, closeBotGarage, GARAGE_POS, GARAGE_PAD_POS } from './world/garage.js';
 import { initWeather, WEATHER_MODES, cycleWeatherMode } from './world/weather.js';
 import { initUnderground } from './world/underground.js';
 import './world/space.js';
@@ -38,7 +39,7 @@ import { initSurfacePatients } from './world/patients.js';
 
 // Bot Rigs & Player Controls
 import { initBotRigs } from './bots/botRigs.js';
-import { syncHUDToActiveBot, switchRescueBot, restoreSessionState } from './physics/player.js';
+import { syncHUDToActiveBot, switchRescueBot, restoreSessionState, initSavedCustomBots } from './physics/player.js';
 import { updatePhysics } from './physics/movement.js';
 
 // UI Systems
@@ -76,6 +77,10 @@ if (typeof window !== 'undefined') {
         REFUSE_TIPPING_PAD,
         ICE_RINK_POS,
         XMAS_TREE_POS,
+        GARAGE_POS,
+        GARAGE_PAD_POS,
+        openBotGarage,
+        closeBotGarage,
         activeTrashCans,
         getCarriedTrainPassengerCount
     });
@@ -106,6 +111,7 @@ export function initGame() {
     buildInstancedVegetation(scene);
     initProps(scene);
     initRefuseCenter(scene);
+    initBotGarage(scene);
     initDumpsters(scene);
     initSeasonalWorld(scene);
     initWeather(scene);
@@ -113,6 +119,7 @@ export function initGame() {
 
     // 4. Build Bot Models
     initBotRigs(scene);
+    initSavedCustomBots(scene);
 
     // 5. Build Quests, Collectibles & Living World
     buildHazardSites(scene);

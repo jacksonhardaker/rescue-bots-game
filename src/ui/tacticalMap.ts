@@ -21,6 +21,7 @@ import {
 } from '../world/railway.js';
 import { HQ_SWAP_PAD, HOSPITAL_POS, HOSPITAL_DROPOFF_PAD, bwX, bwZ, testYard } from '../world/buildings.js';
 import { REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from '../world/refuseCenter.js';
+import { GARAGE_POS, GARAGE_PAD_POS } from '../world/garage.js';
 import { ICE_RINK_POS } from '../world/seasonal.js';
 import { isWinterSeasonActive } from '../settings/settings.js';
 import { getPatientsMapData } from '../world/patients.js';
@@ -417,6 +418,11 @@ export function handleTacticalMapTap(clientX: number, clientY: number) {
                     worldZ = REFUSE_TIPPING_PAD.z;
                     ty = getSurfaceHeight(worldX, worldZ);
                     destLabel = 'Griffin Rock Refuse Center';
+                } else if (Math.hypot(worldX - GARAGE_POS.x, worldZ - GARAGE_POS.z) < 55) {
+                    worldX = GARAGE_PAD_POS.x;
+                    worldZ = GARAGE_PAD_POS.z;
+                    ty = getSurfaceHeight(worldX, worldZ);
+                    destLabel = 'Griffin Rock Rescue Bot Garage';
                 } else if (isWinterSeasonActive() && Math.hypot(worldX - ICE_RINK_POS.x, worldZ - ICE_RINK_POS.z) < 55) {
                     worldX = ICE_RINK_POS.x;
                     worldZ = ICE_RINK_POS.z;
@@ -2245,6 +2251,7 @@ function ensureMinimapBgCache(w: number, h: number) {
             // Layer 6: Key Island Landmarks with Badges
             const landmarks = [
                 { name: "RESCUE BOTS HQ", x: HQ_SWAP_PAD.x, z: HQ_SWAP_PAD.z, color: '#06b6d4' },
+                { name: "BOT GARAGE", x: GARAGE_POS.x, z: GARAGE_POS.z, color: '#f59e0b' },
                 { name: "GRIFFIN HOSPITAL", x: HOSPITAL_POS.x, z: HOSPITAL_POS.z, color: '#dc2626' },
                 { name: "REFUSE CENTER", x: REFUSE_CENTER_POS.x, z: REFUSE_CENTER_POS.z, color: '#84cc16' },
                 ...(isWinterSeasonActive() ? [{ name: "TOWN ICE RINK", x: ICE_RINK_POS.x, z: ICE_RINK_POS.z, color: '#7dd3fc' }] : []),

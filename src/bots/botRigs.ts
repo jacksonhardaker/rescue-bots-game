@@ -18,6 +18,7 @@ import { buildQuickshadow } from "./quickshadow.js";
 import { buildStarspeed } from "./starspeed.js";
 import { buildRatchet } from "./ratchet.js";
 import { buildToreinbotto } from "./toreinbotto.js";
+import { isCustomBot, getCustomBotConfig, buildCustomBotRigParts } from "./customBot.js";
 import { animateBotBoatMorph } from "./botBoats.js";
 import type { BotRig, LightbarAssembly } from "../types/game.js";
 
@@ -250,6 +251,10 @@ export function buildRescueBotModel(botType: string): BotRig {
     else if (botType === "STARSPEED") buildStarspeed(parts);
     else if (botType === "RATCHET") buildRatchet(parts);
     else if (botType === "TOREINBOTTO") buildToreinbotto(parts);
+    else if (isCustomBot(botType)) {
+        const customCfg = getCustomBotConfig(botType);
+        if (customCfg) buildCustomBotRigParts(parts, customCfg);
+    }
 
     applyCartoonInkOutlines(root, 1.06, true);
     return parts;
@@ -303,13 +308,15 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
             const scoopProgress = scoopTimer > 0 ? (1.0 - scoopTimer / 0.85) : 0;
             const scoopLift = scoopTimer > 0 ? Math.sin(scoopProgress * Math.PI) : 0;
             const scoopCurl = scoopTimer > 0 ? Math.sin((scoopProgress - 0.18) * Math.PI * 1.2) : 0;
-            const isPtero = rig.botType === 'BLADES';
+            const isPtero = rig.botType === 'BLADES' || rig.customDinoType === 'QUETZALCOATLUS';
             const isQuadrupedDino = (
                 rig.botType === 'BOULDER' ||
                 rig.botType === 'HEATWAVE' ||
                 rig.botType === 'CHASE' ||
                 rig.botType === 'SALVAGE' ||
-                rig.botType === 'RATCHET'
+                rig.botType === 'RATCHET' ||
+                rig.customDinoType === 'STYRACOSAURUS' ||
+                rig.customDinoType === 'DIMETRODON'
             );
 
             // 1. Torso (Upright in Bot, Low Chassis in Vehicle, Horizontal Dinosaur Core in Dinobot)
@@ -455,6 +462,36 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
                 rig.rightArm.visible = !hideLimbs && d < 0.45;
                 rig.leftLeg.visible = !hideLimbs;
                 rig.rightLeg.visible = !hideLimbs;
+            }
+
+            // Custom Garage Rescue Bot shell unfold (cleanly unfolds selected Vehicle Shell, spins Mixer Drum, and scoops Excavator Arm!)
+            if (isCustomBot(rig.botType) && rig.customVehicleShell) {
+                const vehAlpha = Math.max(0, m - boatMorph);
+                const showVeh = vehAlpha > 0.06;
+                rig.customVehicleShell.visible = showVeh;
+                if (showVeh) {
+                    const s = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(vehAlpha, 0.05, 0.85));
+                    rig.customVehicleShell.scale.setScalar(s);
+                    if (rig.customMixerDrum) {
+                        rig.customMixerDrum.rotation.z = (now * (smashOffset > 0.01 ? 0.022 : 0.004)) % (Math.PI * 2);
+                    }
+                    if (rig.customExcavatorArm) {
+                        rig.customExcavatorArm.rotation.x = -scoopLift * 0.55 - smashOffset * 0.45;
+                    }
+                    if (rig.customVehicleType === 'TWIN_PROP_PLANE' && rig.wheels.length >= 2) {
+                        const propSpin = (now * 0.028) % (Math.PI * 2);
+                        rig.wheels[0].rotation.z = propSpin;
+                        rig.wheels[1].rotation.z = -propSpin;
+                    }
+                }
+                const hideBotUpper = (m > 0.52 || boatMorph > 0.35);
+                const hideForBipedalOrFlyDino = d > 0.45;
+                rig.torso.visible = !hideBotUpper && !hideForBipedalOrFlyDino;
+                rig.head.visible = !hideBotUpper && !hideForBipedalOrFlyDino;
+                rig.leftArm.visible = !hideBotUpper && (isQuadrupedDino || !hideForBipedalOrFlyDino);
+                rig.rightArm.visible = !hideBotUpper && (isQuadrupedDino || !hideForBipedalOrFlyDino);
+                rig.leftLeg.visible = !hideBotUpper;
+                rig.rightLeg.visible = !hideBotUpper;
             }
 
             // For Chase, his police lightbar sits immediately behind his head in Bot mode, then shifts onto the cruiser roof in Vehicle mode!
@@ -1181,6 +1218,36 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
                     if (rig.dinoLeftHand && rig.dinoRightHand) {
                         rig.dinoLeftHand.rotation.x = 0.28 + smashOffset * 0.38;
                         rig.dinoRightHand.rotation.x = 0.28 + smashOffset * 0.38;
+                    }
+                } else if (isCustomBot(rig.botType)) {
+                    if (rig.customDinoType === 'QUETZALCOATLUS') {
+                        rig.dinoHead.rotation.x = isMoving ? 0.14 : 0;
+                        const flapFreq = isMoving ? 0.014 : 0.0075;
+                        const flapAngle = Math.sin(now * flapFreq) * (isMoving ? 0.50 : 0.26);
+                        rig.dinoLeftWing.rotation.z = flapAngle;
+                        rig.dinoRightWing.rotation.z = -flapAngle;
+                        if (rig.dinoLeftWingTip && rig.dinoRightWingTip) {
+                            const tipLag = Math.sin(now * flapFreq - 0.85) * (isMoving ? 0.55 : 0.28);
+                            rig.dinoLeftWingTip.rotation.z = tipLag;
+                            rig.dinoRightWingTip.rotation.z = -tipLag;
+                        }
+                        rig.dinoTail.rotation.y = isMoving ? Math.sin(now * 0.006) * 0.22 : 0;
+                    } else {
+                        rig.dinoHead.rotation.x = (isMoving ? Math.sin(walkCycle * 2) * 0.09 : Math.sin(now * 0.0028) * 0.04) + (isQuadrupedDino ? smashOffset * 0.34 : -smashOffset * 0.28);
+                        rig.dinoTail.rotation.y = (isMoving ? walkSin * 0.38 : Math.sin(now * 0.003) * 0.14) + smashOffset * 0.32;
+                        if (rig.dinoLowerJaw) {
+                            rig.dinoLowerJaw.rotation.x = smashOffset * 0.45;
+                        }
+                        if (!isQuadrupedDino && rig.dinoLeftArm && rig.dinoRightArm) {
+                            const slash = smashOffset * 0.72;
+                            const armSwing = isMoving ? walkSin * 0.28 : Math.sin(now * 0.004) * 0.08;
+                            rig.dinoLeftArm.rotation.x = 0.24 - armSwing - slash;
+                            rig.dinoRightArm.rotation.x = 0.24 + armSwing - slash;
+                            rig.dinoLeftForearm.rotation.x = -0.42 - slash * 0.45;
+                            rig.dinoRightForearm.rotation.x = -0.42 - slash * 0.45;
+                            rig.dinoLeftHand.rotation.x = 0.28 + slash * 0.55;
+                            rig.dinoRightHand.rotation.x = 0.28 + slash * 0.55;
+                        }
                     }
                 }
 

@@ -75,6 +75,49 @@ export interface GroundOffsetEntry {
     hiddenVeh?: number;
 }
 
+export type CustomVehicleArchetype =
+    | 'EXCAVATOR'
+    | 'TOW_WRECKER'
+    | 'DUNE_BUGGY'
+    | 'SNOWPLOW'
+    | 'CEMENT_MIXER'
+    | 'TWIN_PROP_PLANE';
+
+export type CustomDinoArchetype =
+    | 'PACHYCEPHALOSAURUS'
+    | 'CARNOTAURUS'
+    | 'THERIZINOSAURUS'
+    | 'STYRACOSAURUS'
+    | 'DIMETRODON'
+    | 'QUETZALCOATLUS';
+
+export interface CustomBotConfig {
+    id: string;
+    firstName: string;
+    secondName: string;
+    vehicleType: CustomVehicleArchetype;
+    dinoType: CustomDinoArchetype;
+    primaryColor: string;
+    secondaryColor: string;
+    createdAt: number;
+}
+
+export interface TrainCoachDoorSet {
+    side: 'LEFT' | 'RIGHT';
+    doorLeafFwd: THREE.Object3D;
+    doorLeafAft: THREE.Object3D;
+    baseFwdZ: number;
+    baseAftZ: number;
+    stepPlate: THREE.Object3D;
+    baseStepX: number;
+}
+
+export interface TrainWindowSeatSlot {
+    group: THREE.Group;
+    torsoMat: THREE.MeshToonMaterial;
+    hairMat: THREE.MeshToonMaterial;
+}
+
 export interface LightbarAssembly {
     group: THREE.Group;
     red: THREE.Mesh;
@@ -131,7 +174,15 @@ export interface BotRig {
     dinoRightForearm: THREE.Group;
     dinoLeftHand: THREE.Group;
     dinoRightHand: THREE.Group;
+    toreinbottoTrainShell?: THREE.Object3D;
     toreinbottoTrainCars?: Array<{ group: THREE.Group; offset: number }>;
+    trainDoorSets?: TrainCoachDoorSet[];
+    trainWindowSeats?: TrainWindowSeatSlot[];
+    customVehicleShell?: THREE.Group;
+    customVehicleType?: CustomVehicleArchetype;
+    customDinoType?: CustomDinoArchetype;
+    customMixerDrum?: THREE.Object3D | null;
+    customExcavatorArm?: THREE.Object3D | null;
     dinoLowerJaw: THREE.Object3D | null;
     wheels: THREE.Object3D[];
     rotors: THREE.Object3D | null;
@@ -211,6 +262,8 @@ export interface PlayerState {
     trackDist?: number;
     trackDir?: number;
     railPassingOffset?: number;
+    stationSidingBlend?: number;
+    trainBoardingHoldTimer?: number;
     railSwitchCooldown?: number;
     railWhistleCooldown?: number;
     railTunnelCooldown?: number;

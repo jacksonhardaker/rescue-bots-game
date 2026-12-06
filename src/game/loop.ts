@@ -45,6 +45,7 @@ import { saturnRaceScene, updateSaturnRace } from '../world/saturnRace.js';
 import { railTunnelScene, updateRailTunnel, enterRailTunnel } from '../world/railTunnel.js';
 import { updatePhysics, waypointGroup, wpOuterRing, wpArrowCone } from '../physics/movement.js';
 import { updateAllBotTransforms, speakBotCatchphrase, syncHUDToActiveBot } from '../physics/player.js';
+import { isCustomBotFlyingVehicle, isCustomBotFlyingDino } from '../bots/customBot.js';
 import {
     updateIslandTrain, islandTrain, isNearRailwayTrack, RAIL_TUNNEL_PORTAL_POS,
     getUpcomingRailSwitch, type RailTrackId
@@ -80,6 +81,7 @@ import { updatePatients } from '../world/patients.js';
 import { updateRefuseCenter } from '../world/refuseCenter.js';
 import { updateTrainPassengers } from '../world/trainPassengers.js';
 import { updateSeasonalWorld } from '../world/seasonal.js';
+import { updateBotGarage } from '../world/garage.js';
 import { updateMorBotBattle } from '../world/morbot.js';
 import { updateViewportCulling } from './culling.js';
 import { renderMinimap, renderTacticalMap } from '../ui/tacticalMap.js';
@@ -264,7 +266,9 @@ function updateSpeechBubbleProjection(dt: number) {
             lastTime = now;
 
             const isFlyingCopter = (player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
-                                   (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW'));
+                                   (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
+                                   (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
+                                   (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO');
 
             frameCount++;
             fpsTimer += dt;
@@ -1410,6 +1414,7 @@ function updateSpeechBubbleProjection(dt: number) {
             updateRefuseCenter(dt, now);
             updateTrainPassengers(dt, now);
             updateSeasonalWorld(dt, now);
+            updateBotGarage(dt, now);
             if (hospitalDropRing) {
                 hospitalDropRing.rotation.y = nowSec * 0.85;
                 const dScale = 1.0 + Math.sin(nowSec * 3.8) * 0.06;

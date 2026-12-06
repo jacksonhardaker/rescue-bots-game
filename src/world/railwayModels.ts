@@ -137,6 +137,66 @@ export function buildRailroadCrossingMesh(isNSHighway = true) {
 export function buildCentralRailwayStationMesh(roofColor = 0x166534, signColor = 0x1e3a8a) {
     const stationG = new THREE.Group();
 
+    // Dedicated Station Platform Siding Track (branches smoothly from x = 0 at z = ±38 out to x = +6.55m right beside the platform curb!)
+    const SIDING_X = 6.55;
+    const sidingXAtZ = (z: number): number => {
+        const u = Math.abs(z);
+        if (u <= 22) return SIDING_X;
+        if (u >= 39) return 0;
+        const t = (u - 22) / 17;
+        const smooth = t * t * (3 - 2 * t);
+        return SIDING_X * (1 - smooth);
+    };
+
+    const matBallast = new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: toonGrad3 });
+    const matTieWood = new THREE.MeshToonMaterial({ color: 0x3b2316, gradientMap: toonGrad3 });
+    const matSteelRail = new THREE.MeshToonMaterial({ color: 0xcbd5e1, gradientMap: toonGrad3 });
+
+    // Siding crushed-granite ballast apron & sub-foundation bridging cleanly between main track and platform masonry
+    const sidingSubFound = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.4, 54.0), matBallast);
+    sidingSubFound.position.set(5.75, -2.2, 0);
+    const sidingBallast = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.24, 54.0), matBallast);
+    sidingBallast.position.set(5.75, 0.04, 0);
+    sidingBallast.receiveShadow = true;
+    stationG.add(sidingSubFound, sidingBallast);
+
+    const tieGeo = new THREE.BoxGeometry(4.25, 0.12, 0.42);
+    for (let tz = -36; tz <= 36; tz += 2.0) {
+        const sx = sidingXAtZ(tz);
+        if (sx < 1.35) continue;
+        const sxNext = sidingXAtZ(tz + 0.5);
+        const sxPrev = sidingXAtZ(tz - 0.5);
+        const yaw = Math.atan2(sxNext - sxPrev, 1.0);
+        const tie = new THREE.Mesh(tieGeo, matTieWood);
+        tie.position.set(sx, 0.16, tz);
+        tie.rotation.y = yaw;
+        stationG.add(tie);
+    }
+
+    const railSegCount = 24;
+    const zMin = -38;
+    const zMax = 38;
+    const stepZ = (zMax - zMin) / railSegCount;
+    for (let i = 0; i < railSegCount; i++) {
+        const z0 = zMin + i * stepZ;
+        const z1 = z0 + stepZ;
+        const x0 = sidingXAtZ(z0);
+        const x1 = sidingXAtZ(z1);
+        const segLen = Math.hypot(x1 - x0, z1 - z0) + 0.06;
+        const yaw = Math.atan2(x1 - x0, z1 - z0);
+        const mx = 0.5 * (x0 + x1);
+        const mz = 0.5 * (z0 + z1);
+        const cosY = Math.cos(yaw);
+        const sinY = -Math.sin(yaw);
+
+        [-1.60, 1.60].forEach(gaugeOff => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, segLen), matSteelRail);
+            rail.position.set(mx + cosY * gaugeOff, 0.26, mz + sinY * gaugeOff);
+            rail.rotation.y = yaw;
+            stationG.add(rail);
+        });
+    }
+
     // Solid masonry sub-foundation so hillside platforms never float above sloped ground
     const foundationGeo = new THREE.BoxGeometry(7.6, 4.6, 46.0);
     const matFound = new THREE.MeshToonMaterial({ color: 0x475569, gradientMap: toonGrad3 });

@@ -35,8 +35,12 @@ import { renderMinimap } from '../ui/tacticalMap.js';
 import { triggerRatchetMedScannerPickup } from '../world/patients.js';
 import {
     findNearestRailwayPoint, isNearRailwayTrack, getRailwayPoseAtDist, railwayTotalDist,
-    RAIL_TRACKS, getTrackPoseOnTrack, type RailTrackId
+    RAIL_TRACKS, getTrackPoseOnTrack, getStationSidingWorldOffset, type RailTrackId
 } from '../world/railway.js';
+import {
+    isCustomBot, getCustomBotConfig, isCustomBotFlyingVehicle, isCustomBotFlyingDino,
+    CUSTOM_VEHICLE_SPECS, CUSTOM_DINO_SPECS, registerOrUpdateCustomBot, syncCustomBotRosterCards
+} from '../bots/customBot.js';
 import { triggerRailTunnelBoost } from '../world/railTunnel.js';
         export const BOT_CATCHPHRASES: Record<string, Record<string, string[]>> = {
             BOULDER: {
@@ -746,6 +750,14 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             if (btnAction) {
                 const botKey = (player.botType || 'BOULDER').toLowerCase();
                 btnAction.className = `tactile-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl border-2 flex flex-col items-center justify-center text-white select-none mb-1.5 action-btn-${botKey} bg-gradient-to-b ${meta.btnActionBg || ''}`;
+                const customCfg = isCustomBot(player.botType) ? getCustomBotConfig(player.botType) : undefined;
+                if (customCfg) {
+                    btnAction.style.backgroundImage = `linear-gradient(180deg, ${customCfg.primaryColor} 0%, #0f172a 100%)`;
+                    btnAction.style.borderColor = customCfg.secondaryColor;
+                } else {
+                    btnAction.style.backgroundImage = '';
+                    btnAction.style.borderColor = '';
+                }
             }
 
             // Megabot / Super Rig Undock Button
@@ -824,6 +836,8 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
 
             const isFlyingCopter = ((player.botType === 'BLADES' && (isVeh || isDino)) ||
                                    (player.botType === 'QUICKSHADOW' && isVeh && isBotDocked('QUICKSHADOW')) ||
+                                   (isCustomBotFlyingVehicle(player.botType) && isVeh) ||
+                                   (isCustomBotFlyingDino(player.botType) && isDino) ||
                                    isBotFlyingHiddenVehicle(player.botType, player.mode)) && !isBoat;
             const btnDescend = document.getElementById('btn-descend');
             const altSep = document.getElementById('altitude-sep');
@@ -870,16 +884,18 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
         }
 
-        // Returns currently playable bots (4 OG Bots + Any Discovered Visiting Allies)
+        // Returns currently playable bots (4 OG Bots + Any Discovered Visiting Allies + Any Saved Garage Custom Bots)
         export function getUnlockedPlayableBots() {
             const base = ['BOULDER', 'HEATWAVE', 'CHASE', 'BLADES'];
             const allies = Array.isArray(progression.discoveredAllies) ? progression.discoveredAllies : [];
             const validAllies = ['OPTIMUS', 'BUMBLEBEE', 'BLURR', 'SALVAGE', 'HIGHTIDE', 'QUICKSHADOW', 'STARSPEED', 'RATCHET', 'TOREINBOTTO'].filter(id => allies.includes(id));
-            return [...base, ...validAllies];
+            const customIds = Array.isArray(progression.customBots) ? progression.customBots.map(cb => cb.id) : [];
+            return [...base, ...validAllies, ...customIds];
         }
 
-        // Dynamically toggle visibility of bot selector buttons based on discovery
+        // Dynamically toggle visibility of bot selector buttons based on discovery & custom bots
         export function updateBotRosterUI() {
+            syncCustomBotRosterCards(switchRescueBot);
             const unlocked = getUnlockedPlayableBots();
             document.querySelectorAll<HTMLElement>('.bot-card').forEach(btn => {
                 const bType = btn.dataset.bot || '';
@@ -889,6 +905,14 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                     btn.classList.add('hidden');
                 }
             });
+        }
+
+        export function initSavedCustomBots(targetScene?: THREE.Scene | null) {
+            if (!Array.isArray(progression.customBots)) return;
+            progression.customBots.forEach(cfg => {
+                registerOrUpdateCustomBot(cfg, targetScene, BOT_CATCHPHRASES);
+            });
+            updateBotRosterUI();
         }
 
         export function cycleBuddyBot() {
@@ -994,9 +1018,11 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.morph = 1.0;
             }
 
-            // If switching to Blades, docked Quickshadow, or a flying hidden vehicle while already in flight mode, lift into flight
+            // If switching to Blades, docked Quickshadow, flying custom bot, or a flying hidden vehicle while already in flight mode, lift into flight
             const isNewBotFlying = (newBotType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                                    (newBotType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
+                                   (isCustomBotFlyingVehicle(newBotType) && player.mode === 'VEHICLE') ||
+                                   (isCustomBotFlyingDino(newBotType) && player.mode === 'DINO') ||
                                    isBotFlyingHiddenVehicle(newBotType, player.mode);
             if (isNewBotFlying) {
                 player.flightAlt = Math.max(player.flightAlt, 14);
@@ -1108,6 +1134,8 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             const isAirborneFlyer = (
                 (player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                 (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
+                (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
+                (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                 isBotFlyingHiddenVehicle(player.botType, player.mode)
             ) && player.pos.y > 4.0;
 
@@ -1320,13 +1348,14 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                         player.vy || 0,
                         player.landTimer || 0
                     );
-                    // Articulate Toreinbotto's trailing Shinkansen cars smoothly along ANY switched track & passing siding!
+                    // Articulate Toreinbotto's trailing Shinkansen cars smoothly along ANY switched track, station platform siding & passing siding!
                     if (botKey === 'TOREINBOTTO' && rig.toreinbottoTrainCars && rig.toreinbottoTrainCars.length > 0) {
                         const onSurfaceRail = worldState.activeArea === 'SURFACE' && player.mode === 'VEHICLE' && Boolean(player.onRailwayTrack);
                         const curTrackId: RailTrackId = (player.trackId as RailTrackId) || 'MAIN_LOOP';
                         const curTrack = RAIL_TRACKS[curTrackId] || RAIL_TRACKS.MAIN_LOOP;
                         const dir = (player.trackDir ?? 1) >= 0 ? 1 : -1;
                         const passOff = curTrackId === 'MAIN_LOOP' ? (player.railPassingOffset || 0) : 0;
+                        const sidBlend = player.stationSidingBlend || 0;
                         const cosH = Math.cos(player.heading);
                         const sinH = Math.sin(player.heading);
                         const chPitch = rig.chassis.rotation.x || 0;
@@ -1340,10 +1369,11 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                                     ? ((rawDist % curTrack.totalDist) + curTrack.totalDist) % curTrack.totalDist
                                     : Math.max(0, Math.min(curTrack.totalDist, rawDist));
                                 const pose = getTrackPoseOnTrack(curTrackId, cDist, dir);
+                                const cSiding = getStationSidingWorldOffset(curTrackId, cDist, pose.heading, dir, sidBlend);
                                 const cRightX = Math.cos(pose.heading);
                                 const cRightZ = -Math.sin(pose.heading);
-                                const wx = pose.x + cRightX * passOff;
-                                const wz = pose.z + cRightZ * passOff;
+                                const wx = pose.x + cRightX * passOff + cSiding.dx;
+                                const wz = pose.z + cRightZ * passOff + cSiding.dz;
                                 const wy = passOff > 0.1 ? Math.max(pose.y, getSurfaceHeight(wx, wz) + 0.22) : pose.y;
                                 const dx = wx - player.pos.x;
                                 const dy = wy - player.pos.y;
@@ -1355,7 +1385,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                                 const lz = dy * sinP + lzRoot * cosP;
                                 tc.group.position.set(lx, ly, lz);
                                 tc.group.rotation.order = 'YXZ';
-                                tc.group.rotation.set(-pose.pitch - chPitch, pose.heading - player.heading, 0);
+                                tc.group.rotation.set(-pose.pitch - chPitch, (pose.heading + cSiding.turnoutYaw) - player.heading, 0);
                             } else {
                                 tc.group.position.set(0, 0, -tc.offset);
                                 tc.group.rotation.set(0, 0, 0);
@@ -1523,7 +1553,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.targetDinoMorph = 0.0;
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
-                if (player.botType === 'BLADES' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW'))) {
+                if (player.botType === 'BLADES' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW')) || isCustomBotFlyingVehicle(player.botType)) {
                     player.flightAlt = Math.max(player.flightAlt, 16);
                     player.grounded = false;
                 } else {
@@ -1550,7 +1580,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
                 sfx.playDinoRoar(player.botType);
-                if (player.botType === 'BLADES') {
+                if (player.botType === 'BLADES' || isCustomBotFlyingDino(player.botType)) {
                     player.flightAlt = Math.max(player.flightAlt, 18);
                     player.grounded = false;
                 } else {
@@ -2421,6 +2451,55 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 return;
             }
 
+            if (isCustomBot(player.botType)) {
+                const cfg = getCustomBotConfig(player.botType);
+                const meta = BOT_METADATA[player.botType];
+                const isBoat = player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
+                const primHex = cfg ? parseInt(cfg.primaryColor.slice(1), 16) : 0x38bdf8;
+                const secHex = cfg ? parseInt(cfg.secondaryColor.slice(1), 16) : 0xfacc15;
+
+                if (isBoat) {
+                    player.boostTimer = 2.4;
+                    player.speed = Math.max(player.speed + 24, 80);
+                    sfx.playWarpWhoosh();
+                    spawnBurstParticles(player.pos.x, 0.25, player.pos.z, primHex, 20, 1.7);
+                    spawnSparkleGlints(player.pos.x, 0.9, player.pos.z, 18);
+                    showToast("CATAMARAN HYDRO SURGE!", `${meta?.name || 'Custom Bot'} blasted across the waves!`);
+                } else if (player.mode === 'DINO') {
+                    const dSpec = cfg ? CUSTOM_DINO_SPECS[cfg.dinoType] : CUSTOM_DINO_SPECS.CARNOTAURUS;
+                    player.boostTimer = 2.3;
+                    player.smashTimer = 0.55;
+                    player.speed = Math.max(player.speed + 20, dSpec.boostSpeed * 0.85);
+                    sfx.playDinoRoar(dSpec.quadruped ? 'BOULDER' : 'OPTIMUS');
+                    sfx.playStuntChime();
+                    spawnBurstParticles(player.pos.x, player.pos.y + 1.5, player.pos.z, secHex, 22, 1.7);
+                    showToast(`${dSpec.actionLabel}!`, `${meta?.name || 'Custom Bot'} unleashed ${dSpec.name} power!`);
+                } else {
+                    const vSpec = cfg ? CUSTOM_VEHICLE_SPECS[cfg.vehicleType] : CUSTOM_VEHICLE_SPECS.EXCAVATOR;
+                    player.boostTimer = 2.2;
+                    player.scoopTimer = 0.85;
+                    player.smashTimer = 0.48;
+                    player.speed = Math.max(player.speed + 18, player.mode === 'VEHICLE' ? vSpec.boostSpeed * 0.85 : 46);
+                    sfx.playSmash();
+                    sfx.playStuntChime();
+                    if (!isUnderground && worldState.activeArea !== 'MOON') {
+                        checkBoulderScoopAttack(player.pos.x, player.pos.y, player.pos.z, player.heading, 8.5);
+                    }
+                    spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, player.pos.y + 1.2, player.pos.z + Math.cos(player.heading) * 4.0, primHex, 22, 1.7);
+                    spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, player.pos.y + 1.4, player.pos.z + Math.cos(player.heading) * 4.0, secHex, 16, 1.5);
+                    showToast(`${vSpec.actionLabel}!`, `${meta?.name || 'Custom Bot'} deployed custom rescue power!`);
+                }
+
+                beacons.forEach(beacon => {
+                    beacon.nodes.forEach(n => {
+                        if (!n.cleared && Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 25.0) {
+                            clearHazardNode(beacon, n, 'HEAVY');
+                        }
+                    });
+                });
+                return;
+            }
+
             if (player.botType === 'RATCHET') {
                 const isBoat = player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
                 // Any Ratchet action also runs his extended-range Med-Scanner pickup sweep!
@@ -2638,6 +2717,8 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             const isBoat = player.botType !== 'HIGHTIDE' && player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
             const isFlying = !isBoat && ((player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                              (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
+                             (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
+                             (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                              isBotFlyingHiddenVehicle(player.botType, player.mode));
             if (isFlying) {
                 player.flightAlt = Math.min(95, player.flightAlt + 12);
@@ -2661,6 +2742,8 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             const isBoat = player.botType !== 'HIGHTIDE' && player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
             const isFlying = !isBoat && ((player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                              (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
+                             (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
+                             (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                              isBotFlyingHiddenVehicle(player.botType, player.mode));
             if (isFlying) {
                 player.flightAlt = Math.max(2, player.flightAlt - 12);
