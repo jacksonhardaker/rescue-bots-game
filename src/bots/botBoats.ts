@@ -1312,6 +1312,18 @@ export function animateBotBoatMorph(rig: BoatBotRig, boatMorph: number, now: num
             if (customCabin) {
                 customCabin.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, THREE.MathUtils.smoothstep(b, 0.18, 0.92)));
             }
+            if (rig.customPaddleWheel) {
+                rig.customPaddleWheel.rotation.x += _dt * 4.2;
+            }
+            if (rig.customAirboatFan) {
+                rig.customAirboatFan.rotation.z += _dt * 16.0;
+            }
+            if (rig.customSailPivot) {
+                rig.customSailPivot.rotation.y = Math.sin(now * 0.0019) * 0.16;
+            }
+            if (rig.customIceRadar) {
+                rig.customIceRadar.rotation.y += _dt * 2.4;
+            }
             break;
         }
     }

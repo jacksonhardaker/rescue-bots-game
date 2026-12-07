@@ -26,6 +26,11 @@ import { initRefuseCenter, REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from './world
 import { initTrainPassengers, getCarriedTrainPassengerCount } from './world/trainPassengers.js';
 import { initSeasonalWorld, ICE_RINK_POS, XMAS_TREE_POS } from './world/seasonal.js';
 import { initBotGarage, openBotGarage, closeBotGarage, GARAGE_POS, GARAGE_PAD_POS } from './world/garage.js';
+import {
+    initTruckDepot, openTruckDepot, closeTruckDepot, applyAllSavedSemiTrailers,
+    TRUCK_DEPOT_POS, TRUCK_DEPOT_PAD_POS
+} from './world/truckDepot.js';
+import { getCustomWorldActionCounts } from './world/customVehicleActions.js';
 import { initWeather, WEATHER_MODES, cycleWeatherMode } from './world/weather.js';
 import { initUnderground } from './world/underground.js';
 import './world/space.js';
@@ -82,6 +87,11 @@ if (typeof window !== 'undefined') {
         GARAGE_PAD_POS,
         openBotGarage,
         closeBotGarage,
+        TRUCK_DEPOT_POS,
+        TRUCK_DEPOT_PAD_POS,
+        openTruckDepot,
+        closeTruckDepot,
+        getCustomWorldActionCounts,
         checkForGameUpdate,
         showUpdateAvailableBanner,
         applyPendingServiceWorkerUpdate,
@@ -116,6 +126,7 @@ export function initGame() {
     initProps(scene);
     initRefuseCenter(scene);
     initBotGarage(scene);
+    initTruckDepot(scene);
     initDumpsters(scene);
     initSeasonalWorld(scene);
     initWeather(scene);
@@ -124,6 +135,7 @@ export function initGame() {
     // 4. Build Bot Models
     initBotRigs(scene);
     initSavedCustomBots(scene);
+    applyAllSavedSemiTrailers();
 
     // 5. Build Quests, Collectibles & Living World
     buildHazardSites(scene);

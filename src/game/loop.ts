@@ -82,6 +82,8 @@ import { updateRefuseCenter } from '../world/refuseCenter.js';
 import { updateTrainPassengers } from '../world/trainPassengers.js';
 import { updateSeasonalWorld } from '../world/seasonal.js';
 import { updateBotGarage } from '../world/garage.js';
+import { updateTruckDepot } from '../world/truckDepot.js';
+import { updateCustomVehicleActions } from '../world/customVehicleActions.js';
 import { updateMorBotBattle } from '../world/morbot.js';
 import { updateViewportCulling } from './culling.js';
 import { renderMinimap, renderTacticalMap } from '../ui/tacticalMap.js';
@@ -1445,6 +1447,8 @@ function updateSpeechBubbleProjection(dt: number) {
             updateMorBotBattle(dt, now);
             updateViewportCulling();
             updateBotGarage(dt, now);
+            updateTruckDepot(dt, now);
+            updateCustomVehicleActions(dt, now);
 
             // Update 3D Comic Speech Bubble Screen Projection
             updateSpeechBubbleProjection(dt);

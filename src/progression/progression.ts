@@ -2,7 +2,8 @@
 // Preserves progress across V1-V3 formats and release version bumps.
 import type {
     BotMetaEntry, PlayerState, BuddyBotState,
-    CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype
+    CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype,
+    CustomBoatArchetype, SemiTrailerType
 } from '../types/game.js';
 
 export const MAX_CUSTOM_BOTS = 6;
@@ -12,6 +13,30 @@ export const VALID_CUSTOM_VEHICLES: readonly CustomVehicleArchetype[] = [
 export const VALID_CUSTOM_DINOS: readonly CustomDinoArchetype[] = [
     'PACHYCEPHALOSAURUS', 'CARNOTAURUS', 'THERIZINOSAURUS', 'STYRACOSAURUS', 'DIMETRODON', 'QUETZALCOATLUS'
 ];
+export const VALID_CUSTOM_BOATS: readonly CustomBoatArchetype[] = [
+    'TUGBOAT', 'AIRBOAT', 'PADDLE_STEAMER', 'SAILING_CATAMARAN', 'PONTOON_BARGE', 'ICEBREAKER'
+];
+export const SEMI_TRAILER_BOTS: readonly string[] = ['OPTIMUS', 'CHASE', 'HEATWAVE'];
+export const VALID_SEMI_TRAILERS: readonly SemiTrailerType[] = [
+    'SIGNATURE', 'FLATBED', 'CAR_CARRIER', 'ENERGON_TANKER', 'LOG_HAULER', 'MOBILE_CRANE'
+];
+
+export function sanitizeSemiTrailers(rawVal: unknown): Record<string, SemiTrailerType> {
+    const out: Record<string, SemiTrailerType> = {
+        OPTIMUS: 'SIGNATURE',
+        CHASE: 'SIGNATURE',
+        HEATWAVE: 'SIGNATURE'
+    };
+    if (!rawVal || typeof rawVal !== 'object') return out;
+    const rec = rawVal as Record<string, unknown>;
+    for (const botKey of SEMI_TRAILER_BOTS) {
+        const val = rec[botKey];
+        if (typeof val === 'string' && (VALID_SEMI_TRAILERS as readonly string[]).includes(val)) {
+            out[botKey] = val as SemiTrailerType;
+        }
+    }
+    return out;
+}
 
 export function sanitizeCustomBotList(rawVal: unknown): CustomBotConfig[] {
     if (!Array.isArray(rawVal)) return [];
@@ -38,6 +63,9 @@ export function sanitizeCustomBotList(rawVal: unknown): CustomBotConfig[] {
         const dinoType: CustomDinoArchetype = typeof rec.dinoType === 'string' && (VALID_CUSTOM_DINOS as readonly string[]).includes(rec.dinoType)
             ? (rec.dinoType as CustomDinoArchetype)
             : 'CARNOTAURUS';
+        const boatType: CustomBoatArchetype = typeof rec.boatType === 'string' && (VALID_CUSTOM_BOATS as readonly string[]).includes(rec.boatType)
+            ? (rec.boatType as CustomBoatArchetype)
+            : 'PONTOON_BARGE';
         const primaryColor = typeof rec.primaryColor === 'string' && hexRe.test(rec.primaryColor)
             ? rec.primaryColor.toLowerCase()
             : '#ef4444';
@@ -55,6 +83,7 @@ export function sanitizeCustomBotList(rawVal: unknown): CustomBotConfig[] {
             secondName,
             vehicleType,
             dinoType,
+            boatType,
             primaryColor,
             secondaryColor,
             createdAt
@@ -102,6 +131,7 @@ export interface ProgressionData {
     totalPassengersDelivered: number;
     totalRefuseDumps: number;
     customBots: CustomBotConfig[];
+    semiTrailers: Record<string, SemiTrailerType>;
     weatherMode: string;
     playerPosition: { x: number; y: number; z: number; heading: number } | null;
     completedMissions: number[];
@@ -185,6 +215,11 @@ export function createDefaultProgression(): ProgressionData {
         totalPassengersDelivered: 0,
         totalRefuseDumps: 0,
         customBots: [],
+        semiTrailers: {
+            OPTIMUS: 'SIGNATURE',
+            CHASE: 'SIGNATURE',
+            HEATWAVE: 'SIGNATURE'
+        },
         weatherMode: 'SUNNY',
         playerPosition: null,
         completedMissions: [],
@@ -289,10 +324,11 @@ export function normalizeProgressionData(
     const out: ProgressionData = createDefaultProgression();
     const botMeta = options.BOT_METADATA || (typeof window !== 'undefined' ? window.BOT_METADATA : undefined) || {};
     out.customBots = sanitizeCustomBotList(raw.customBots);
+    out.semiTrailers = sanitizeSemiTrailers(raw.semiTrailers);
     const validCustomIds = new Set(out.customBots.map(cb => cb.id));
 
     for (const key of Object.keys(defaults)) {
-        if (key === 'saveVersion' || key === 'releaseVersion' || key === 'customBots') continue;
+        if (key === 'saveVersion' || key === 'releaseVersion' || key === 'customBots' || key === 'semiTrailers') continue;
         const defVal = defaults[key];
         const rawVal = raw[key];
 

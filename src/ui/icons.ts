@@ -803,6 +803,58 @@ export const SVG_ICONS: Record<string, string> = {
                 <path d="M17.8 7.5V11.6H13.7" stroke="#facc15" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M6.2 16.5V12.4H10.3" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>`,
+            TRUCK_DEPOT: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 13L16 5L29 13V27H3V13Z" fill="#1e293b" stroke="#f59e0b" stroke-width="1.8" stroke-linejoin="round"/>
+                <rect x="6" y="15" width="20" height="12" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+                <rect x="8.5" y="18.5" width="9.5" height="5" rx="1" fill="#facc15" stroke="#0f172a" stroke-width="1.2"/>
+                <rect x="18.5" y="17.5" width="5.5" height="6" rx="1" fill="#ef4444" stroke="#0f172a" stroke-width="1.2"/>
+                <circle cx="11" cy="24.5" r="1.8" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.1"/>
+                <circle cx="21" cy="24.5" r="1.8" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.1"/>
+            </svg>`,
+            TRAILER_SIGNATURE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="10" width="24" height="12" rx="2" fill="#2563eb" stroke="#0f172a" stroke-width="1.6"/>
+                <rect x="5" y="14" width="20" height="3" fill="#facc15"/>
+                <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <rect x="26" y="18" width="3" height="2" fill="#94a3b8"/>
+            </svg>`,
+            TRAILER_FLATBED: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="18.5" width="25" height="3.5" rx="1" fill="#f59e0b" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="6" y="12.5" width="8" height="6" rx="1" fill="#38bdf8" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="15.5" y="13.5" width="7" height="5" rx="1" fill="#84cc16" stroke="#0f172a" stroke-width="1.4"/>
+                <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+            </svg>`,
+            TRAILER_CAR_CARRIER: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 21H28M4 13H27M6 13V21M16 13V21M26 13V21" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+                <rect x="6.5" y="8.5" width="8" height="4" rx="1.2" fill="#ef4444" stroke="#0f172a" stroke-width="1.2"/>
+                <rect x="17" y="8.5" width="8" height="4" rx="1.2" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>
+                <rect x="9" y="16" width="9" height="4" rx="1.2" fill="#22c55e" stroke="#0f172a" stroke-width="1.2"/>
+                <circle cx="9" cy="23.5" r="2.6" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.6" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+            </svg>`,
+            TRAILER_ENERGON_TANKER: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="10" width="24" height="11" rx="5.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.6"/>
+                <rect x="7" y="13.5" width="16" height="4" rx="2" fill="#38bdf8"/>
+                <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+            </svg>`,
+            TRAILER_LOG_HAULER: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="19" width="25" height="3" rx="1" fill="#475569" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="5" y="11" width="20" height="3.2" rx="1.5" fill="#b45309" stroke="#0f172a" stroke-width="1.2"/>
+                <rect x="5" y="15" width="20" height="3.2" rx="1.5" fill="#92400e" stroke="#0f172a" stroke-width="1.2"/>
+                <path d="M8 10V19M22 10V19" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+            </svg>`,
+            TRAILER_MOBILE_CRANE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="18.5" width="25" height="3.5" rx="1" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="17" y="13.5" width="7" height="5" rx="1" fill="#facc15" stroke="#0f172a" stroke-width="1.4"/>
+                <path d="M19 14L7 7L5 11" stroke="#facc15" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M7 9V15" stroke="#cbd5e1" stroke-width="1.4"/>
+                <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+                <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
+            </svg>`,
             BUCKET_SMASH: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 10L13 6L19 13L15 17L9 11" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M14 16L25 14L27 22L19 25L14 16Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
@@ -956,6 +1008,55 @@ export function generateCustomBotDinoSVG(dinoType: string, primary = '#ef4444', 
             return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M3 17L14 13L18 6L28 8L20 12L29 17L18 20L15 26L13 20L3 17Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
                 <path d="M18 6L28 8L20 10Z" fill="${secondary}"/>
+            </svg>`;
+    }
+}
+
+export function generateCustomBotBoatSVG(boatType: string, primary = '#ef4444', secondary = '#facc15'): string {
+    switch (boatType) {
+        case 'TUGBOAT':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 18H28L25 25H7L4 18Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="11" y="10" width="9" height="8" rx="1.5" fill="${secondary}" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="14" y="6" width="3.5" height="4" fill="#334155" stroke="#0f172a" stroke-width="1.2"/>
+                <rect x="13" y="12" width="5" height="3" fill="#38bdf8"/>
+            </svg>`;
+        case 'AIRBOAT':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 20H28L25 25H6L4 20Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="9.5" cy="13.5" r="5.5" fill="#1e293b" stroke="${secondary}" stroke-width="1.8"/>
+                <path d="M9.5 9.5V17.5M5.5 13.5H13.5" stroke="#e2e8f0" stroke-width="1.5" stroke-linecap="round"/>
+                <rect x="17" y="15" width="5" height="5" rx="1" fill="${secondary}" stroke="#0f172a" stroke-width="1.3"/>
+            </svg>`;
+        case 'PADDLE_STEAMER':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 19H28L26 25H8L6 19Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="10" y="12" width="14" height="7" rx="1" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
+                <circle cx="7" cy="21" r="4.2" fill="${secondary}" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="14" y="6" width="2.4" height="6" fill="#334155"/>
+                <rect x="19" y="6" width="2.4" height="6" fill="#334155"/>
+            </svg>`;
+        case 'SAILING_CATAMARAN':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 21H28L25 26H7L4 21Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M15 5V21" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/>
+                <path d="M16 6L26 19H16V6Z" fill="${secondary}" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M14 9L7 19H14V9Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
+            </svg>`;
+        case 'ICEBREAKER':
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 18H24L29 22L25 26H6L3 18Z" fill="${primary}" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="8" y="11" width="10" height="7" rx="1" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
+                <rect x="10" y="13" width="6" height="2.6" fill="#38bdf8"/>
+                <path d="M23 18L29 22L24 23Z" fill="${secondary}"/>
+            </svg>`;
+        case 'PONTOON_BARGE':
+        default:
+            return `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="19" width="24" height="5.5" rx="2.5" fill="${primary}" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="7" y="15" width="18" height="4" rx="1" fill="${secondary}" stroke="#0f172a" stroke-width="1.4"/>
+                <path d="M8 15V11H24V15" stroke="#f8fafc" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="16" cy="9" r="2.2" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>
             </svg>`;
     }
 }

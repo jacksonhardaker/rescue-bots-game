@@ -198,6 +198,8 @@ let lastColossalToastTime = 0;
             if (Math.hypot(x + 820, z + 1180) < 55) return true;
             // Griffin Rock Refuse & Recycling Center Yard & Access Road
             if (Math.hypot(x - 485, z - 295) < 58) return true;
+            // Griffin Rock Truck Depot & Trailer Yard Clearing
+            if (Math.hypot(x - (-165), z - 225) < 52) return true;
             const refDx = 448.0 - 347.8;
             const refDz = 295.0 - 211.5;
             const refLenSq = refDx * refDx + refDz * refDz;

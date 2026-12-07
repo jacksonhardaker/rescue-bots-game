@@ -3,7 +3,7 @@
 // Primary & Secondary Cel-Shaded Paint, Two-Word Combinatorial Hero Naming, and Persistent Roster Integration!
 import * as THREE from 'three';
 import type {
-    BotRig, CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype
+    BotRig, CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype, CustomBoatArchetype
 } from '../types/game.js';
 import {
     toonGrad3, toonGrad4, matDarkSteel, matChrome, matTire, matVisorCyan, applyCartoonInkOutlines
@@ -68,7 +68,7 @@ export const CUSTOM_VEHICLE_SPECS: Record<CustomVehicleArchetype, CustomVehicleS
         shortTag: 'Tracked • Trench Arm',
         role: 'Heavy Excavation Rescue Specialist',
         actionIcon: 'BUCKET_SMASH',
-        actionLabel: 'BUCKET TRENCH SMASH',
+        actionLabel: 'DIG TRENCH & SCOOP',
         roadSpeed: 46,
         offRoadSpeed: 44,
         boostSpeed: 64,
@@ -80,7 +80,7 @@ export const CUSTOM_VEHICLE_SPECS: Record<CustomVehicleArchetype, CustomVehicleS
         shortTag: '6x6 Recovery • Winch',
         role: 'Heavy Recovery & Tow Responder',
         actionIcon: 'WRECKER_HOOK',
-        actionLabel: 'RECOVERY WINCH PULSE',
+        actionLabel: 'TOW WINCH HOOK',
         roadSpeed: 54,
         offRoadSpeed: 42,
         boostSpeed: 72,
@@ -92,7 +92,7 @@ export const CUSTOM_VEHICLE_SPECS: Record<CustomVehicleArchetype, CustomVehicleS
         shortTag: 'All-Terrain • Fast',
         role: 'All-Terrain Rally Scout',
         actionIcon: 'BUGGY_BOOST',
-        actionLabel: 'RALLY OVERDRIVE',
+        actionLabel: 'DROP STUNT RAMP',
         roadSpeed: 62,
         offRoadSpeed: 58,
         boostSpeed: 82,
@@ -116,7 +116,7 @@ export const CUSTOM_VEHICLE_SPECS: Record<CustomVehicleArchetype, CustomVehicleS
         shortTag: 'Spinning Drum • Heavy',
         role: 'Industrial Foundry & Mixer Titan',
         actionIcon: 'MIXER_SLAM',
-        actionLabel: 'ROTARY DRUM SLAM',
+        actionLabel: 'POUR CONCRETE SLAB',
         roadSpeed: 48,
         offRoadSpeed: 40,
         boostSpeed: 66,
@@ -128,7 +128,7 @@ export const CUSTOM_VEHICLE_SPECS: Record<CustomVehicleArchetype, CustomVehicleS
         shortTag: '3D Flight • Twin Props',
         role: 'Sea-Sky Aerial Rescue Aviator',
         actionIcon: 'PROP_GALE',
-        actionLabel: 'PROPELLER GALE DIVE',
+        actionLabel: 'AERIAL WATER DROP',
         roadSpeed: 66,
         offRoadSpeed: 66,
         boostSpeed: 86,
@@ -251,7 +251,74 @@ function makeRoadWheel(radius: number, width: number, hubMat: THREE.Material): T
     return g;
 }
 
-function buildCustomBoat(parts: BotRig, matPrim: THREE.MeshToonMaterial, matSec: THREE.MeshToonMaterial) {
+export interface CustomBoatSpec {
+    id: CustomBoatArchetype;
+    name: string;
+    shortTag: string;
+    actionLabel: string;
+    speed: number;
+    boostSpeed: number;
+}
+
+export const CUSTOM_BOAT_SPECS: Record<CustomBoatArchetype, CustomBoatSpec> = {
+    TUGBOAT: {
+        id: 'TUGBOAT',
+        name: 'HARBOR TUGBOAT',
+        shortTag: 'Heavy Push • Horn Blast',
+        actionLabel: 'TUGBOAT WAVE SURGE',
+        speed: 44,
+        boostSpeed: 68
+    },
+    AIRBOAT: {
+        id: 'AIRBOAT',
+        name: 'SWAMP AIRBOAT',
+        shortTag: 'Caged Fan • Ultra-Nimble',
+        actionLabel: 'AIRBOAT FAN BLAST',
+        speed: 58,
+        boostSpeed: 84
+    },
+    PADDLE_STEAMER: {
+        id: 'PADDLE_STEAMER',
+        name: 'RIVER PADDLE-STEAMER',
+        shortTag: 'Stern Wheel • Twin Stacks',
+        actionLabel: 'STEAM PADDLE OVERDRIVE',
+        speed: 46,
+        boostSpeed: 72
+    },
+    SAILING_CATAMARAN: {
+        id: 'SAILING_CATAMARAN',
+        name: 'RACING SAILBOAT',
+        shortTag: 'Tall Mast • Twin Sails',
+        actionLabel: 'GALE WIND TACK BOOST',
+        speed: 56,
+        boostSpeed: 82
+    },
+    PONTOON_BARGE: {
+        id: 'PONTOON_BARGE',
+        name: 'RESCUE PONTOON',
+        shortTag: 'Wide Deck • Beacon Mast',
+        actionLabel: 'PONTOON HYDRO SURGE',
+        speed: 50,
+        boostSpeed: 76
+    },
+    ICEBREAKER: {
+        id: 'ICEBREAKER',
+        name: 'ARCTIC ICEBREAKER',
+        shortTag: 'Wedge Bow • Radar Bridge',
+        actionLabel: 'ICEBREAKER BOW CHARGE',
+        speed: 48,
+        boostSpeed: 74
+    }
+};
+
+function buildCustomBoat(parts: BotRig, cfg: CustomBotConfig, matPrim: THREE.MeshToonMaterial, matSec: THREE.MeshToonMaterial) {
+    const boatType: CustomBoatArchetype = cfg.boatType || 'PONTOON_BARGE';
+    parts.customBoatType = boatType;
+    parts.customPaddleWheel = null;
+    parts.customAirboatFan = null;
+    parts.customSailPivot = null;
+    parts.customIceRadar = null;
+
     const boatGroup = new THREE.Group();
     boatGroup.userData.isBoatPart = true;
     boatGroup.visible = false;
@@ -260,41 +327,206 @@ function buildCustomBoat(parts: BotRig, matPrim: THREE.MeshToonMaterial, matSec:
 
     const matGlass = new THREE.MeshBasicMaterial({ map: texWindshieldCyan });
     const matGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const matWhite = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: toonGrad3 });
 
     const hulls = new THREE.Group();
-    [-1.42, 1.42].forEach(hx => {
-        const pontoon = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.85, 6.2), matPrim);
-        pontoon.position.set(hx, 0.28, 0);
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.24, 6.26), matSec);
-        stripe.position.set(hx, 0.36, 0);
-        const prow = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.9, 8).rotateX(Math.PI * 0.5), matSec);
-        prow.position.set(hx, 0.28, 4.0);
-        const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.65, 10).rotateX(Math.PI * 0.5), matDarkSteel);
-        jet.position.set(hx, 0.18, -3.25);
-        const jetGlow = new THREE.Mesh(new THREE.CircleGeometry(0.20, 10), matGlow);
-        jetGlow.position.set(hx, 0.18, -3.6);
-        jetGlow.rotation.y = Math.PI;
-        jetGlow.userData.noOutline = true;
-        hulls.add(pontoon, stripe, prow, jet, jetGlow);
-    });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.28, 5.4), matDarkSteel);
-    deck.position.set(0, 0.76, -0.1);
-    hulls.add(deck);
-    boatGroup.add(hulls);
-    parts.customBoatHulls = hulls;
-
     const cabin = new THREE.Group();
-    cabin.position.set(0, 1.0, 0.25);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.22, 3.1), matPrim);
-    body.position.y = 0.6;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 2.85), matSec);
-    roof.position.y = 1.32;
-    const win = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.52, 0.18), matGlass);
-    win.position.set(0, 0.86, 1.56);
-    win.rotation.x = -0.22;
-    win.userData.noOutline = true;
-    cabin.add(body, roof, win);
-    boatGroup.add(cabin);
+
+    switch (boatType) {
+        case 'TUGBOAT': {
+            // Chunky Harbor Tugboat with Rubber Bow Fenders, Tall Pilothouse & Twin Smokestacks
+            const mainHull = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.15, 5.6), matPrim);
+            mainHull.position.set(0, 0.42, -0.1);
+            const bow = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.45, 1.15, 12), matPrim);
+            bow.position.set(0, 0.42, 2.7);
+            const fenderRing = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.24, 8, 16).rotateX(Math.PI / 2), matTire);
+            fenderRing.position.set(0, 0.56, 2.75);
+            const rubRail = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.26, 5.4), matTire);
+            rubRail.position.set(0, 0.58, -0.1);
+            hulls.add(mainHull, bow, fenderRing, rubRail);
+
+            cabin.position.set(0, 1.0, 0.45);
+            const deckHouse = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 2.8), matWhite);
+            deckHouse.position.y = 0.65;
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.95, 2.0), matSec);
+            bridge.position.set(0, 1.72, 0.15);
+            const win = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.46, 0.16), matGlass);
+            win.position.set(0, 1.82, 1.18);
+            win.userData.noOutline = true;
+            const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.45, 10), matDarkSteel);
+            stack.position.set(0, 2.42, -0.75);
+            const stackBand = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.34, 10), matSec);
+            stackBand.position.set(0, 2.68, -0.75);
+            cabin.add(deckHouse, bridge, win, stack, stackBand);
+            break;
+        }
+        case 'AIRBOAT': {
+            // Flat-Bottom Swamp Airboat with Giant Rear Caged Fan & Elevated Pilot Seat!
+            const flatHull = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.62, 5.8), matPrim);
+            flatHull.position.set(0, 0.26, 0.1);
+            const upturnedBow = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.42, 1.5), matSec);
+            upturnedBow.position.set(0, 0.46, 3.45);
+            upturnedBow.rotation.x = -0.32;
+            const sideRailL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 5.6), matSec);
+            sideRailL.position.set(-1.58, 0.72, 0.1);
+            const sideRailR = sideRailL.clone();
+            sideRailR.position.x = 1.58;
+            hulls.add(flatHull, upturnedBow, sideRailL, sideRailR);
+
+            cabin.position.set(0, 0.65, 0);
+            const seatBase = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.25), matDarkSteel);
+            seatBase.position.set(0, 0.55, 0.85);
+            const seatTop = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.9, 0.32), matSec);
+            seatTop.position.set(0, 1.38, 0.38);
+            const cageRing = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.14, 8, 18), matChrome);
+            cageRing.position.set(0, 1.62, -1.95);
+            const fanPivot = new THREE.Group();
+            fanPivot.position.set(0, 1.62, -1.95);
+            const blade1 = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.26, 0.1), matSec);
+            const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.55, 0.1), matSec);
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.35, 10).rotateX(Math.PI / 2), matDarkSteel);
+            fanPivot.add(blade1, blade2, hub);
+            parts.customAirboatFan = fanPivot;
+            cabin.add(seatBase, seatTop, cageRing, fanPivot);
+            break;
+        }
+        case 'PADDLE_STEAMER': {
+            // Ornate Two-Deck Riverboat Paddle-Steamer with Spinning Stern Paddlewheel!
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.95, 6.2), matPrim);
+            hull.position.set(0, 0.38, 0.2);
+            const bow = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.1, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), matSec);
+            bow.scale.set(1.25, 0.45, 1.0);
+            bow.position.set(0, 0.42, 4.15);
+            hulls.add(hull, bow);
+
+            cabin.position.set(0, 0.9, 0.25);
+            const lowerDeck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.05, 4.4), matWhite);
+            lowerDeck.position.y = 0.55;
+            const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 3.2), matWhite);
+            upperDeck.position.set(0, 1.52, 0.15);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 3.4), matSec);
+            roof.position.set(0, 2.08, 0.15);
+            [-0.75, 0.75].forEach(fx => {
+                const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.85, 10), matDarkSteel);
+                funnel.position.set(fx, 2.85, 0.65);
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.26, 10), matSec);
+                crown.position.set(fx, 3.78, 0.65);
+                cabin.add(funnel, crown);
+            });
+
+            // Spinning Stern Paddlewheel
+            const paddlePivot = new THREE.Group();
+            paddlePivot.position.set(0, 0.32, -3.25);
+            const wheelDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 2.35, 10).rotateZ(Math.PI / 2), matSec);
+            paddlePivot.add(wheelDrum);
+            for (let i = 0; i < 6; i++) {
+                const ang = (i / 6) * Math.PI * 2;
+                const slat = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.22, 0.34), matPrim);
+                slat.position.set(0, Math.cos(ang) * 1.05, Math.sin(ang) * 1.05);
+                slat.rotation.x = ang;
+                paddlePivot.add(slat);
+            }
+            parts.customPaddleWheel = paddlePivot;
+            cabin.add(lowerDeck, upperDeck, roof, paddlePivot);
+            break;
+        }
+        case 'SAILING_CATAMARAN': {
+            // Sleek Racing Sailboat Catamaran with Tall Mast & Billowing Twin Sails!
+            [-1.35, 1.35].forEach(hx => {
+                const hull = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.72, 6.4), matPrim);
+                hull.position.set(hx, 0.26, 0);
+                const tip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.1, 8).rotateX(Math.PI / 2), matSec);
+                tip.position.set(hx, 0.28, 4.1);
+                hulls.add(hull, tip);
+            });
+            const tramp = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.18, 4.4), matDarkSteel);
+            tramp.position.set(0, 0.62, -0.1);
+            hulls.add(tramp);
+
+            cabin.position.set(0, 0.72, 0);
+            const sailPivot = new THREE.Group();
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.6, 8), matChrome);
+            mast.position.set(0, 2.8, 0.3);
+            const boom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 3.2), matChrome);
+            boom.position.set(0, 0.95, -1.25);
+            const mainSail = new THREE.Mesh(new THREE.ConeGeometry(1.65, 4.6, 3), matSec);
+            mainSail.scale.set(0.08, 1.0, 1.15);
+            mainSail.position.set(0, 3.05, -1.05);
+            const jibSail = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.6, 3), matWhite);
+            jibSail.scale.set(0.08, 1.0, 0.95);
+            jibSail.position.set(0, 2.45, 1.55);
+            sailPivot.add(mast, boom, mainSail, jibSail);
+            parts.customSailPivot = sailPivot;
+            cabin.add(sailPivot);
+            break;
+        }
+        case 'ICEBREAKER': {
+            // Arctic Icebreaker Ship with Reinforced Wedge Bow, Elevated Bridge & Spinning Radar!
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(3.45, 1.25, 5.4), matPrim);
+            hull.position.set(0, 0.45, -0.2);
+            const iceBow = new THREE.Mesh(new THREE.ConeGeometry(2.42, 2.85, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), matSec);
+            iceBow.scale.set(1.0, 0.56, 1.0);
+            iceBow.position.set(0, 0.42, 3.75);
+            const iceStripe = new THREE.Mesh(new THREE.BoxGeometry(3.56, 0.28, 5.45), matWhite);
+            iceStripe.position.set(0, 0.85, -0.2);
+            hulls.add(hull, iceBow, iceStripe);
+
+            cabin.position.set(0, 1.1, -0.25);
+            const superStr = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.35, 3.3), matWhite);
+            superStr.position.y = 0.68;
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.82, 1.65), matPrim);
+            bridge.position.set(0, 1.72, 0.45);
+            const win = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.42, 0.16), matGlass);
+            win.position.set(0, 1.78, 1.3);
+            win.userData.noOutline = true;
+            const radarPivot = new THREE.Group();
+            radarPivot.position.set(0, 2.48, 0.35);
+            const radarBar = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.18, 0.26), matSec);
+            const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.55, 8), matDarkSteel);
+            radarMast.position.y = -0.22;
+            radarPivot.add(radarBar, radarMast);
+            parts.customIceRadar = radarPivot;
+            cabin.add(superStr, bridge, win, radarPivot);
+            break;
+        }
+        case 'PONTOON_BARGE':
+        default: {
+            // Wide Dual-Pontoon Rescue Deck with Perimeter Safety Railings & Flashing Beacon Mast!
+            [-1.48, 1.48].forEach(hx => {
+                const pontoon = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 6.2, 12).rotateX(Math.PI / 2), matPrim);
+                pontoon.position.set(hx, 0.32, 0);
+                const nose = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.45, 12).rotateX(Math.PI / 2), matSec);
+                nose.position.set(hx, 0.32, 3.8);
+                hulls.add(pontoon, nose);
+            });
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.28, 5.8), matDarkSteel);
+            deck.position.set(0, 0.78, -0.05);
+            const railF = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.48, 0.14), matSec);
+            railF.position.set(0, 1.15, 2.75);
+            const railL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 5.5), matSec);
+            railL.position.set(-1.62, 1.15, -0.05);
+            const railR = railL.clone();
+            railR.position.x = 1.62;
+            hulls.add(deck, railF, railL, railR);
+
+            cabin.position.set(0, 0.96, -0.15);
+            const helm = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.15, 2.45), matPrim);
+            helm.position.y = 0.58;
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.7), matWhite);
+            canopy.position.y = 1.65;
+            const win = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.52, 0.16), matGlass);
+            win.position.set(0, 0.92, 1.24);
+            win.userData.noOutline = true;
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), matGlow);
+            beacon.position.set(0, 1.98, 0);
+            beacon.userData.noOutline = true;
+            cabin.add(helm, canopy, win, beacon);
+            break;
+        }
+    }
+
+    boatGroup.add(hulls, cabin);
+    parts.customBoatHulls = hulls;
     parts.customBoatCabin = cabin;
 }
 
@@ -858,10 +1090,10 @@ export function buildCustomBotRigParts(parts: BotRig, cfg: CustomBotConfig) {
     buildLeg(parts.leftLeg, parts.leftLowerLeg, parts.leftFoot, -1);
     buildLeg(parts.rightLeg, parts.rightLowerLeg, parts.rightFoot, 1);
 
-    // 5. VEHICLE SHELL, DINO ANATOMY & BOAT CATAMARAN
+    // 5. VEHICLE SHELL, DINO ANATOMY & CUSTOM SELECTABLE BOAT
     buildCustomVehicleShell(parts, cfg, matPrim, matSec);
     buildCustomDinoParts(parts, cfg, matPrim, matSec);
-    buildCustomBoat(parts, matPrim, matSec);
+    buildCustomBoat(parts, cfg, matPrim, matSec);
 
     applyCartoonInkOutlines(parts.root, 1.045, true);
 }
@@ -917,6 +1149,7 @@ export function registerOrUpdateCustomBot(
     _customConfigMap.set(cfg.id, cfg);
     const vSpec = CUSTOM_VEHICLE_SPECS[cfg.vehicleType];
     const dSpec = CUSTOM_DINO_SPECS[cfg.dinoType];
+    const bSpec = CUSTOM_BOAT_SPECS[cfg.boatType || 'PONTOON_BARGE'];
     const displayName = formatCustomBotDisplayName(cfg);
 
     const svg = generateCustomBotVehicleSVG(cfg.vehicleType, cfg.primaryColor, cfg.secondaryColor);
@@ -936,7 +1169,7 @@ export function registerOrUpdateCustomBot(
         role: vSpec.role,
         voicePitch: 0.98,
         vehName: vSpec.name,
-        boatName: 'RESCUE CATAMARAN',
+        boatName: bSpec.name,
         dinoName: dSpec.name,
         colorClass: 'text-cyan-300',
         dotClass: 'bg-cyan-400',
@@ -946,7 +1179,7 @@ export function registerOrUpdateCustomBot(
         vehActionIcon: vSpec.actionIcon,
         vehActionLabel: vSpec.actionLabel,
         boatActionIcon: 'CATAMARAN_JET',
-        boatActionLabel: 'CATAMARAN HYDRO SURGE',
+        boatActionLabel: bSpec.actionLabel,
         dinoActionIcon: dSpec.actionIcon,
         dinoActionLabel: dSpec.actionLabel
     };

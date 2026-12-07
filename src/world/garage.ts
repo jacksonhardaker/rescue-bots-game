@@ -2,7 +2,7 @@
 // Exclusively accessible by physically visiting the 3D Rescue Bot Garage on Central Civic Plaza (x = 42, z = -86)!
 import * as THREE from 'three';
 import type {
-    BotRig, CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype
+    BotRig, CustomBotConfig, CustomVehicleArchetype, CustomDinoArchetype, CustomBoatArchetype
 } from '../types/game.js';
 import {
     toonGrad3, toonGrad4, matDarkSteel, matChrome, applyCartoonInkOutlines
@@ -16,7 +16,7 @@ import { progression, saveProgression, MAX_CUSTOM_BOTS } from '../progression/pr
 import { sfx } from '../audio/soundFX.js';
 import { showToast } from '../ui/dialogs.js';
 import { spawnBurstParticles, spawnSparkleGlints } from './emergencies.js';
-import { SVG_ICONS, generateCustomBotVehicleSVG, generateCustomBotDinoSVG } from '../ui/icons.js';
+import { SVG_ICONS, generateCustomBotVehicleSVG, generateCustomBotDinoSVG, generateCustomBotBoatSVG } from '../ui/icons.js';
 import { bindButton } from '../ui/hud.js';
 import { applyBotRigMorph, buildRescueBotModel } from '../bots/botRigs.js';
 import {
@@ -25,6 +25,7 @@ import {
     CUSTOM_BOT_COLOR_SWATCHES,
     CUSTOM_VEHICLE_SPECS,
     CUSTOM_DINO_SPECS,
+    CUSTOM_BOAT_SPECS,
     formatCustomBotDisplayName,
     registerOrUpdateCustomBot,
     removeCustomBotFromRuntime
@@ -63,6 +64,7 @@ let _draft: CustomBotConfig = {
     secondName: 'SHADOW',
     vehicleType: 'EXCAVATOR',
     dinoType: 'CARNOTAURUS',
+    boatType: 'PONTOON_BARGE',
     primaryColor: '#ef4444',
     secondaryColor: '#facc15',
     createdAt: Date.now()
@@ -325,6 +327,7 @@ function renderGarageUIState() {
                     secondName: CUSTOM_BOT_SECOND_WORDS[Math.floor(Math.random() * CUSTOM_BOT_SECOND_WORDS.length)],
                     vehicleType: 'EXCAVATOR',
                     dinoType: 'CARNOTAURUS',
+                    boatType: 'PONTOON_BARGE',
                     primaryColor: '#ef4444',
                     secondaryColor: '#facc15',
                     createdAt: Date.now()
@@ -406,6 +409,35 @@ function renderGarageUIState() {
                 _draft.dinoType = d;
                 _previewMode = 'DINO';
                 sfx.playDinoRoar('OPTIMUS');
+                rebuildPreviewRig();
+                renderGarageUIState();
+            };
+        });
+    }
+
+    // 6 Boat Mode Cards
+    const boatGrid = document.getElementById('garage-boat-grid');
+    if (boatGrid) {
+        boatGrid.innerHTML = (Object.keys(CUSTOM_BOAT_SPECS) as CustomBoatArchetype[]).map(bId => {
+            const spec = CUSTOM_BOAT_SPECS[bId];
+            const active = (_draft.boatType || 'PONTOON_BARGE') === bId;
+            const svg = generateCustomBotBoatSVG(bId, _draft.primaryColor, _draft.secondaryColor);
+            return `<button type="button" data-boat="${bId}" class="garage-boat-btn p-2 rounded-xl border-2 flex items-center gap-2 text-left cursor-pointer" style="background: ${active ? 'linear-gradient(180deg, #0369a1 0%, #0f172a 100%)' : '#1e293b'}; border-color: ${active ? '#facc15' : '#475569'}; color: #ffffff;">
+                <span class="w-7 h-7 flex items-center justify-center shrink-0">${svg}</span>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-[11px] font-black truncate">${spec.name}</div>
+                    <div class="text-[9.5px] font-semibold text-cyan-200 truncate">${spec.shortTag}</div>
+                </div>
+            </button>`;
+        }).join('');
+
+        boatGrid.querySelectorAll<HTMLElement>('.garage-boat-btn').forEach(btn => {
+            btn.onclick = () => {
+                const b = btn.dataset.boat as CustomBoatArchetype | undefined;
+                if (!b || !CUSTOM_BOAT_SPECS[b]) return;
+                _draft.boatType = b;
+                _previewMode = 'BOAT';
+                sfx.playTransform(true);
                 rebuildPreviewRig();
                 renderGarageUIState();
             };

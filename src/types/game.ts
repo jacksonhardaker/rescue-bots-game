@@ -91,12 +91,29 @@ export type CustomDinoArchetype =
     | 'DIMETRODON'
     | 'QUETZALCOATLUS';
 
+export type CustomBoatArchetype =
+    | 'TUGBOAT'
+    | 'AIRBOAT'
+    | 'PADDLE_STEAMER'
+    | 'SAILING_CATAMARAN'
+    | 'PONTOON_BARGE'
+    | 'ICEBREAKER';
+
+export type SemiTrailerType =
+    | 'SIGNATURE'
+    | 'FLATBED'
+    | 'CAR_CARRIER'
+    | 'ENERGON_TANKER'
+    | 'LOG_HAULER'
+    | 'MOBILE_CRANE';
+
 export interface CustomBotConfig {
     id: string;
     firstName: string;
     secondName: string;
     vehicleType: CustomVehicleArchetype;
     dinoType: CustomDinoArchetype;
+    boatType: CustomBoatArchetype;
     primaryColor: string;
     secondaryColor: string;
     createdAt: number;
@@ -181,8 +198,16 @@ export interface BotRig {
     customVehicleShell?: THREE.Group;
     customVehicleType?: CustomVehicleArchetype;
     customDinoType?: CustomDinoArchetype;
+    customBoatType?: CustomBoatArchetype;
     customMixerDrum?: THREE.Object3D | null;
+    customMixerChute?: THREE.Object3D | null;
     customExcavatorArm?: THREE.Object3D | null;
+    customPaddleWheel?: THREE.Object3D | null;
+    customAirboatFan?: THREE.Object3D | null;
+    customSailPivot?: THREE.Object3D | null;
+    customIceRadar?: THREE.Object3D | null;
+    customTrailerType?: SemiTrailerType;
+    signatureMegaTrailer?: THREE.Object3D;
     dinoLowerJaw: THREE.Object3D | null;
     wheels: THREE.Object3D[];
     rotors: THREE.Object3D | null;

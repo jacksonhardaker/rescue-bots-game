@@ -2329,6 +2329,38 @@
         </div>
     </div>
 
+    <!-- Griffin Rock Truck Depot Prompt (Shown when Optimus, Chase, or Heatwave visits the Truck Depot pad!) -->
+    <div id="truck-depot-prompt" class="hidden fixed left-1/2 -translate-x-1/2 z-30 pointer-events-auto" style="bottom: 132px;">
+        <button id="btn-open-truck-depot" type="button" class="tactile-btn flex items-center gap-3 px-5 py-3 rounded-2xl border-2 text-white shadow-2xl cursor-pointer" style="background: linear-gradient(135deg, #b45309 0%, #991b1b 55%, #0f172a 100%); border-color: #fde047; box-shadow: 0 10px 28px rgba(180, 83, 9, 0.55), 0 0 0 2px rgba(15, 23, 42, 0.7);">
+            <span id="depot-enter-icon" class="w-8 h-8 shrink-0 flex items-center justify-center"></span>
+            <span class="text-left leading-tight">
+                <span class="block text-[10px] font-mono uppercase tracking-wider" style="color: #fde047;">GRIFFIN ROCK TRUCK DEPOT</span>
+                <span class="block text-sm font-black tracking-wide text-white">SWAP SEMI TRAILER</span>
+            </span>
+        </button>
+    </div>
+
+    <!-- Griffin Rock Truck Depot Trailer Picker Modal -->
+    <div id="truck-depot-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
+        <div class="hud-glass border-2 border-amber-300 rounded-3xl max-w-lg w-full p-4 sm:p-5 text-left shadow-2xl relative max-h-[90vh] flex flex-col" style="background: rgba(15, 23, 42, 0.96);">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/80">
+                <div class="flex items-center gap-2.5">
+                    <div id="depot-modal-icon" class="w-9 h-9 rounded-xl border border-amber-300 flex items-center justify-center p-1" style="background: #1e293b;"></div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white leading-tight">Griffin Rock Truck Depot</h2>
+                        <p id="depot-modal-subtitle" class="text-[10px] font-mono" style="color: #fde047;">Pick any articulated semi-truck trailer</p>
+                    </div>
+                </div>
+                <button id="btn-close-truck-depot" type="button" class="w-8 h-8 rounded-xl text-white border border-slate-400 flex items-center justify-center font-bold text-base cursor-pointer" style="background: #334155;" title="Close Truck Depot">
+                    ✕
+                </button>
+            </div>
+            <div class="overflow-y-auto flex-1 py-3 pr-1" style="min-height: 0;">
+                <div id="depot-trailer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+        </div>
+    </div>
+
     <!-- Physical Rescue Bot Garage Entry Prompt (Shown ONLY when standing/driving on the physical Garage Pad!) -->
     <div id="garage-enter-prompt" class="hidden fixed left-1/2 -translate-x-1/2 z-30 pointer-events-auto" style="bottom: 132px;">
         <button id="btn-open-garage" class="tactile-btn flex items-center gap-3 px-5 py-3 rounded-2xl border-2 text-white shadow-2xl cursor-pointer" style="background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 55%, #0f172a 100%); border-color: #fde047; box-shadow: 0 10px 28px rgba(2, 132, 199, 0.55), 0 0 0 2px rgba(15, 23, 42, 0.7);">
@@ -2407,7 +2439,7 @@
 
                 <!-- Vehicle Mode Picker (6 Unique Vehicles) -->
                 <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
-                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">VEHICLE MODE (+ AUTOMATIC CATAMARAN BOAT)</div>
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">VEHICLE MODE</div>
                     <div id="garage-vehicle-grid" class="grid grid-cols-2 gap-2"></div>
                 </div>
 
@@ -2415,6 +2447,12 @@
                 <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
                     <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">DINO MODE</div>
                     <div id="garage-dino-grid" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Boat Mode Picker (6 Unique Boats) -->
+                <div class="p-3 rounded-2xl border border-slate-700/80" style="background: rgba(30, 41, 59, 0.72);">
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-300 mb-2">BOAT MODE</div>
+                    <div id="garage-boat-grid" class="grid grid-cols-2 gap-2"></div>
                 </div>
 
                 <!-- Primary & Secondary Paint Swatches -->

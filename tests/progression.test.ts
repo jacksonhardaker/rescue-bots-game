@@ -61,6 +61,12 @@ function buildPopulatedNonDefaultSave(): ProgressionData {
             populated.playerPosition = { x: 123.5, y: 8.25, z: -456.75, heading: 1.75 };
         } else if (key === 'saturnBestLapSec') {
             populated.saturnBestLapSec = 41.25;
+        } else if (key === 'semiTrailers') {
+            populated.semiTrailers = {
+                OPTIMUS: 'FLATBED',
+                CHASE: 'CAR_CARRIER',
+                HEATWAVE: 'ENERGON_TANKER'
+            };
         } else if (typeof defVal === 'boolean') {
             populated[key] = !defVal;
         } else if (typeof defVal === 'number') {
@@ -79,6 +85,7 @@ function buildPopulatedNonDefaultSave(): ProgressionData {
                     secondName: 'CLAW',
                     vehicleType: 'EXCAVATOR',
                     dinoType: 'CARNOTAURUS',
+                    boatType: 'PADDLE_STEAMER',
                     primaryColor: '#0284c7',
                     secondaryColor: '#facc15',
                     createdAt: 1700000000000
@@ -315,6 +322,7 @@ describe('Progression Schema Migrations & Backwards Compatibility', () => {
                     secondName: 'CLAW',
                     vehicleType: 'EXCAVATOR',
                     dinoType: 'CARNOTAURUS',
+                    boatType: 'PADDLE_STEAMER',
                     primaryColor: '#0284c7',
                     secondaryColor: '#facc15',
                     createdAt: 1700000000000
@@ -352,7 +360,33 @@ describe('Progression Schema Migrations & Backwards Compatibility', () => {
         assert.equal(withCustom.customBots[2].vehicleType, 'EXCAVATOR');
         assert.equal(withCustom.customBots[2].dinoType, 'CARNOTAURUS');
         assert.equal(withCustom.customBots[2].primaryColor, '#ef4444');
+        assert.equal(withCustom.customBots[0].boatType, 'PADDLE_STEAMER');
+        assert.equal(withCustom.customBots[1].boatType, 'PONTOON_BARGE'); // legacy custom bot defaults safely
         assert.equal(getHeroPoints(withCustom), basePts + 3 * 8);
+
+        const withBoatAndTrailers = normalizeProgressionData({
+            saveVersion: 4,
+            semiTrailers: {
+                OPTIMUS: 'FLATBED',
+                CHASE: 'INVALID_TRAILER',
+                HEATWAVE: 'MOBILE_CRANE'
+            },
+            customBots: [{
+                id: 'CUSTOM_1',
+                firstName: 'STORM',
+                secondName: 'WAVE',
+                vehicleType: 'CEMENT_MIXER',
+                dinoType: 'DIMETRODON',
+                boatType: 'SAILING_CATAMARAN',
+                primaryColor: '#06b6d4',
+                secondaryColor: '#facc15',
+                createdAt: 1700000000000
+            }]
+        });
+        assert.equal(withBoatAndTrailers.customBots[0].boatType, 'SAILING_CATAMARAN');
+        assert.equal(withBoatAndTrailers.semiTrailers.OPTIMUS, 'FLATBED');
+        assert.equal(withBoatAndTrailers.semiTrailers.CHASE, 'SIGNATURE');
+        assert.equal(withBoatAndTrailers.semiTrailers.HEATWAVE, 'MOBILE_CRANE');
 
         // If saved active playerBotType points to a deleted custom bot, safely fall back to BOULDER
         const missingCustom = normalizeProgressionData({

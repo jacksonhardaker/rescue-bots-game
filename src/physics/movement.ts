@@ -4,6 +4,7 @@ import { scene } from '../rendering/scene.js';
 import { getTerrainHeight, getSurfaceHeight, isPointInWater, isNearWater, isPointOnRoad, getZoneName, getWaterSurfaceY } from '../world/terrain.js';
 import { isPointOnIceRink } from '../world/seasonal.js';
 import { isBotGarageOpen } from '../world/garage.js';
+import { isCustomSeaplane } from '../world/customVehicleActions.js';
 import { player, buddyBot, botRigs, input, ramps, stateHolder, worldColliders, queryNearbyColliders, worldState } from '../state/gameState.js';
 import {
     resolveUndergroundCollisions, getUndergroundCameraClamp,
@@ -534,6 +535,8 @@ waypointGroup.add(wpArrowCone);
                 target.closest('#btn-rail-switch') ||
                 target.closest('#garage-enter-prompt') ||
                 target.closest('#bot-garage-modal') ||
+                target.closest('#truck-depot-prompt') ||
+                target.closest('#truck-depot-modal') ||
                 target.closest('#sw-update-banner') ||
                 target.closest('#minimap-container')
             );
@@ -789,7 +792,8 @@ waypointGroup.add(wpArrowCone);
             const hiddenVehCfg = getBotHiddenVehicleMode(player.botType);
             const isHiddenVehicle = player.mode === 'HIDDEN_VEHICLE' && Boolean(hiddenVehCfg);
             const isAmphibiousVehicle = (player.botType !== 'HIGHTIDE' && !isToreinbottoOnRail && player.mode === 'VEHICLE');
-            const isWaterBoat = isAmphibiousVehicle && ((player.boatMorph || 0) > 0.05 || (player.targetBoatMorph || 0) > 0.05 || isPointInWater(player.pos.x, player.pos.z));
+            const isSeaplaneVeh = isCustomSeaplane(player.botType) && player.mode === 'VEHICLE';
+            const isWaterBoat = isAmphibiousVehicle && !isSeaplaneVeh && ((player.boatMorph || 0) > 0.05 || (player.targetBoatMorph || 0) > 0.05 || isPointInWater(player.pos.x, player.pos.z));
             const isFlyingCopter = (
                 (player.botType === 'BLADES' && player.mode === 'DINO') ||
                 (player.botType === 'BLADES' && player.mode === 'VEHICLE' && !isWaterBoat) ||
@@ -1191,7 +1195,10 @@ waypointGroup.add(wpArrowCone);
                     const boatName = meta?.boatName || 'BOAT';
                     const vehName = meta?.vehName || 'VEHICLE';
 
-                    if (enteringWater) {
+                    if (isSeaplaneVeh) {
+                        // Seaplane stays on its twin pontoons when touching down on water!
+                        player.targetBoatMorph = 0.0;
+                    } else if (enteringWater) {
                         if (player.targetBoatMorph !== 1.0) {
                             player.targetBoatMorph = 1.0;
                             sfx.playTransform(true);
@@ -1643,15 +1650,23 @@ waypointGroup.add(wpArrowCone);
                 player.grounded = true;
             } else if (isFlyingCopter) {
                 const maxFlyAlt = isUnderground ? 14 : 95;
+                const minFlyAlt = isSeaplaneVeh ? 0 : 2;
                 if (isActionActive('secondaryAction')) player.flightAlt = Math.min(maxFlyAlt, player.flightAlt + 28 * dt);
-                if (isActionActive('descendAction')) player.flightAlt = Math.max(2, player.flightAlt - 28 * dt);
+                if (isActionActive('descendAction')) player.flightAlt = Math.max(minFlyAlt, player.flightAlt - 28 * dt);
                 if (player.flightAlt > maxFlyAlt) player.flightAlt = maxFlyAlt;
-                const targetHoverY = centerGroundY + player.flightAlt + Math.sin(now * 0.004) * 0.45;
+                const seaplaneOnWater = isSeaplaneVeh && isPointInWater(player.pos.x, player.pos.z) && player.flightAlt <= 0.45;
+                const baseSurfaceY = seaplaneOnWater ? (getWaterSurfaceY() + 0.12) : centerGroundY;
+                const hoverBob = seaplaneOnWater ? Math.sin(now * 0.005) * 0.08 : Math.sin(now * 0.004) * 0.45;
+                const targetHoverY = baseSurfaceY + (seaplaneOnWater ? 0 : player.flightAlt) + hoverBob;
                 player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetHoverY, Math.min(1, dt * 5.5));
                 player.vy = 0;
-                player.grounded = false;
+                player.grounded = seaplaneOnWater;
                 const altEl = document.getElementById('altitude-readout');
-                if (altEl) altEl.textContent = `ALT: ${String(Math.round(player.pos.y - centerGroundY)).padStart(2, '0')}m`;
+                if (altEl) {
+                    altEl.textContent = seaplaneOnWater
+                        ? 'WATER TAXI'
+                        : `ALT: ${String(Math.round(Math.max(0, player.pos.y - baseSurfaceY))).padStart(2, '0')}m`;
+                }
             } else {
                 // Standard Ground & Jump Gravity
                 ramps.forEach(r => {

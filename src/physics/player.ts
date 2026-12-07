@@ -39,8 +39,10 @@ import {
 } from '../world/railway.js';
 import {
     isCustomBot, getCustomBotConfig, isCustomBotFlyingVehicle, isCustomBotFlyingDino,
-    CUSTOM_VEHICLE_SPECS, CUSTOM_DINO_SPECS, registerOrUpdateCustomBot, syncCustomBotRosterCards
+    CUSTOM_VEHICLE_SPECS, CUSTOM_DINO_SPECS, CUSTOM_BOAT_SPECS,
+    registerOrUpdateCustomBot, syncCustomBotRosterCards
 } from '../bots/customBot.js';
+import { triggerCustomVehicleAction } from '../world/customVehicleActions.js';
 import { triggerRailTunnelBoost } from '../world/railTunnel.js';
         export const BOT_CATCHPHRASES: Record<string, Record<string, string[]>> = {
             BOULDER: {
@@ -1219,8 +1221,11 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             if (player.boatMorph === undefined) player.boatMorph = 0;
             if (player.targetBoatMorph === undefined) player.targetBoatMorph = 0;
 
-            // All bots in vehicle mode (except High Tide who is already oceanic, and Toreinbotto while clamped on railway tracks) automatically update targetBoatMorph based on whether they're in water
-            const canHaveBoat = player.botType !== 'HIGHTIDE' && !(player.botType === 'TOREINBOTTO' && player.onRailwayTrack) && player.mode === 'VEHICLE';
+            // All bots in vehicle mode (except High Tide, Toreinbotto on rails, and Custom Seaplanes landing on pontoons) auto-morph to boat mode in water
+            const canHaveBoat = player.botType !== 'HIGHTIDE'
+                && !(player.botType === 'TOREINBOTTO' && player.onRailwayTrack)
+                && !isCustomBotFlyingVehicle(player.botType)
+                && player.mode === 'VEHICLE';
             const waterThresh = getWaterSurfaceY() + 0.7;
             if (canHaveBoat) {
                 const inWater = isPointInWater(player.pos.x, player.pos.z) || getSurfaceHeight(player.pos.x, player.pos.z) < waterThresh;
@@ -1549,7 +1554,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.onRailwayTrack = false;
                 player.mode = 'VEHICLE';
                 player.targetMorph = 1.0;
-                player.targetBoatMorph = (player.botType !== 'HIGHTIDE' && inWater) ? 1.0 : 0.0;
+                player.targetBoatMorph = (player.botType !== 'HIGHTIDE' && !isCustomBotFlyingVehicle(player.botType) && inWater) ? 1.0 : 0.0;
                 player.targetDinoMorph = 0.0;
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
@@ -2459,12 +2464,13 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 const secHex = cfg ? parseInt(cfg.secondaryColor.slice(1), 16) : 0xfacc15;
 
                 if (isBoat) {
+                    const bSpec = cfg ? CUSTOM_BOAT_SPECS[cfg.boatType || 'PONTOON_BARGE'] : CUSTOM_BOAT_SPECS.PONTOON_BARGE;
                     player.boostTimer = 2.4;
-                    player.speed = Math.max(player.speed + 24, 80);
+                    player.speed = Math.max(player.speed + 24, bSpec.boostSpeed);
                     sfx.playWarpWhoosh();
                     spawnBurstParticles(player.pos.x, 0.25, player.pos.z, primHex, 20, 1.7);
                     spawnSparkleGlints(player.pos.x, 0.9, player.pos.z, 18);
-                    showToast("CATAMARAN HYDRO SURGE!", `${meta?.name || 'Custom Bot'} blasted across the waves!`);
+                    showToast(`${bSpec.actionLabel}!`, `${meta?.name || 'Custom Bot'} surged across the waves in ${bSpec.name} mode!`);
                 } else if (player.mode === 'DINO') {
                     const dSpec = cfg ? CUSTOM_DINO_SPECS[cfg.dinoType] : CUSTOM_DINO_SPECS.CARNOTAURUS;
                     player.boostTimer = 2.3;
@@ -2474,20 +2480,8 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                     sfx.playStuntChime();
                     spawnBurstParticles(player.pos.x, player.pos.y + 1.5, player.pos.z, secHex, 22, 1.7);
                     showToast(`${dSpec.actionLabel}!`, `${meta?.name || 'Custom Bot'} unleashed ${dSpec.name} power!`);
-                } else {
-                    const vSpec = cfg ? CUSTOM_VEHICLE_SPECS[cfg.vehicleType] : CUSTOM_VEHICLE_SPECS.EXCAVATOR;
-                    player.boostTimer = 2.2;
-                    player.scoopTimer = 0.85;
-                    player.smashTimer = 0.48;
-                    player.speed = Math.max(player.speed + 18, player.mode === 'VEHICLE' ? vSpec.boostSpeed * 0.85 : 46);
-                    sfx.playSmash();
-                    sfx.playStuntChime();
-                    if (!isUnderground && worldState.activeArea !== 'MOON') {
-                        checkBoulderScoopAttack(player.pos.x, player.pos.y, player.pos.z, player.heading, 8.5);
-                    }
-                    spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, player.pos.y + 1.2, player.pos.z + Math.cos(player.heading) * 4.0, primHex, 22, 1.7);
-                    spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, player.pos.y + 1.4, player.pos.z + Math.cos(player.heading) * 4.0, secHex, 16, 1.5);
-                    showToast(`${vSpec.actionLabel}!`, `${meta?.name || 'Custom Bot'} deployed custom rescue power!`);
+                } else if (cfg) {
+                    triggerCustomVehicleAction(cfg, meta?.name || 'Custom Bot');
                 }
 
                 beacons.forEach(beacon => {

@@ -170,6 +170,13 @@ import type { RampItem } from "../types/game.js";
                 h = h * flatFactor + 5.2 * (1 - flatFactor);
             }
 
+            // 12. Flatten Griffin Rock Truck Depot & Trailer Yard Terrace (around -165, 225)
+            const distTruckDepot = Math.hypot(x - (-165), z - 225);
+            if (distTruckDepot < 88) {
+                const flatFactor = Math.max(0, Math.min(1, (distTruckDepot - 42) / 46));
+                h = h * flatFactor + 5.0 * (1 - flatFactor);
+            }
+
             // Carve Inner & Outer Ring Highways + North-South & East-West Arterials + Connecting Spurs
             const innerR = getInnerRoadRadius(theta);
             const outerR = getOuterRoadRadius(theta);
@@ -576,6 +583,7 @@ import type { RampItem } from "../types/game.js";
             if (Math.hypot(x - (-92), z - (-15)) < 26) return "FIREHOUSE ROBO-WASH";
             if (Math.hypot(x - 96, z - (-86)) < 48) return "GRIFFIN ROCK GENERAL HOSPITAL";
             if (Math.hypot(x - 485, z - 295) < 56) return "GRIFFIN ROCK REFUSE CENTER";
+            if (Math.hypot(x - (-165), z - 225) < 48) return "GRIFFIN ROCK TRUCK DEPOT";
             if (Math.hypot(x - 78, z + 15) < 26) return "GRIFFIN ROCK DINER";
             if (Math.hypot(x - (-1110), z - (-42)) < 32) return "ENERGON TURBO-CHARGER";
             if (Math.hypot(x - (-1085), z - 62) < 28) return "WEST GROUNDBRIDGE";
