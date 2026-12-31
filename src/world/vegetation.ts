@@ -64,6 +64,8 @@ export interface TreeInstance {
     bucket: SectorBucket | null;
     destroyed: boolean;
     collider: ColliderItem | null;
+    origColliderR?: number;
+    respawnTimer?: number;
 }
 
 export interface RockInstance {
@@ -80,6 +82,8 @@ export interface RockInstance {
     bucket: SectorBucket | null;
     destroyed: boolean;
     collider: ColliderItem | null;
+    origColliderR?: number;
+    respawnTimer?: number;
 }
 
 export interface BushInstance {
@@ -96,11 +100,19 @@ export interface BushInstance {
     bucket: SectorBucket | null;
     destroyed: boolean;
     collider: ColliderItem | null;
+    origColliderR?: number;
+    respawnTimer?: number;
 }
 
 export const allTrees: TreeInstance[] = [];
 export const allRocks: RockInstance[] = [];
 export const allBushes: BushInstance[] = [];
+
+type RespawnEntry =
+    | { kind: 'ROCK'; item: RockInstance }
+    | { kind: 'TREE'; item: TreeInstance }
+    | { kind: 'BUSH'; item: BushInstance };
+const _respawnQueue: RespawnEntry[] = [];
 
 const FOLIAGE_CELL_SIZE = 64;
 const treeGrid = new Map<number, TreeInstance[]>();
@@ -578,10 +590,16 @@ export function syncVegetationSeason() {
 // Interactivity: Boulder Scoop Demolition & Heatwave Tree/Bush Growth
 // ---------------------------------------------------------------------
 
-export function explodeRock(rock: RockInstance) {
+export interface ExplodeOptions {
+    silentToast?: boolean;
+    respawnSec?: number;
+}
+
+export function explodeRock(rock: RockInstance, options?: ExplodeOptions) {
     if (!rock || rock.destroyed) return;
     rock.destroyed = true;
     if (rock.collider) {
+        if (rock.origColliderR === undefined) rock.origColliderR = rock.collider.r;
         rock.collider.destroyed = true;
         rock.collider.r = 0;
     }
@@ -594,6 +612,9 @@ export function explodeRock(rock: RockInstance) {
         iRockOut.instanceMatrix.needsUpdate = true;
     }
 
+    rock.respawnTimer = options?.respawnSec ?? 30.0;
+    _respawnQueue.push({ kind: 'ROCK', item: rock });
+
     sfx.playRockBreak();
     sfx.playSmash();
     spawnBurstParticles(rock.x, rock.y + 0.9 * rock.s, rock.z, rock.color || 0x64748b, 22, 2.2);
@@ -603,14 +624,17 @@ export function explodeRock(rock: RockInstance) {
     progression.heroPoints = (Number(progression.heroPoints) || 0) + 5;
     saveProgression();
 
-    showToast("BOULDER DOZER SMASH", "Rock Demolished! +5 Hero Pts");
-    sfx.playDiscoveryChime();
+    if (!options?.silentToast) {
+        showToast("BOULDER DOZER SMASH", "Rock Demolished! +5 Hero Pts");
+        sfx.playDiscoveryChime();
+    }
 }
 
-export function explodeTree(tree: TreeInstance) {
+export function explodeTree(tree: TreeInstance, options?: ExplodeOptions) {
     if (!tree || tree.destroyed) return;
     tree.destroyed = true;
     if (tree.collider) {
+        if (tree.origColliderR === undefined) tree.origColliderR = tree.collider.r;
         tree.collider.destroyed = true;
         tree.collider.r = 0;
     }
@@ -626,6 +650,9 @@ export function explodeTree(tree: TreeInstance) {
         iOutline.instanceMatrix.needsUpdate = true;
     }
 
+    tree.respawnTimer = options?.respawnSec ?? 30.0;
+    _respawnQueue.push({ kind: 'TREE', item: tree });
+
     const arch = TREE_ARCHETYPES[tree.archIdx];
     sfx.playRockBreak();
     sfx.playSmash();
@@ -637,14 +664,17 @@ export function explodeTree(tree: TreeInstance) {
     progression.heroPoints = (Number(progression.heroPoints) || 0) + 5;
     saveProgression();
 
-    showToast("TIMBERRRR", "Tree Cleared by Dozer Scoop! +5 Hero Pts");
-    sfx.playDiscoveryChime();
+    if (!options?.silentToast) {
+        showToast("TIMBERRRR", "Tree Cleared by Dozer Scoop! +5 Hero Pts");
+        sfx.playDiscoveryChime();
+    }
 }
 
-export function explodeBush(bush: BushInstance) {
+export function explodeBush(bush: BushInstance, options?: ExplodeOptions) {
     if (!bush || bush.destroyed) return;
     bush.destroyed = true;
     if (bush.collider) {
+        if (bush.origColliderR === undefined) bush.origColliderR = bush.collider.r;
         bush.collider.destroyed = true;
         bush.collider.r = 0;
     }
@@ -657,6 +687,9 @@ export function explodeBush(bush: BushInstance) {
         iBushOut.instanceMatrix.needsUpdate = true;
     }
 
+    bush.respawnTimer = options?.respawnSec ?? 30.0;
+    _respawnQueue.push({ kind: 'BUSH', item: bush });
+
     sfx.playRockBreak();
     sfx.playSmash();
     spawnBurstParticles(bush.x, bush.y + 0.55 * bush.s, bush.z, bush.color || 0x22c55e, 22, 1.8);
@@ -666,8 +699,182 @@ export function explodeBush(bush: BushInstance) {
     progression.heroPoints = (Number(progression.heroPoints) || 0) + 5;
     saveProgression();
 
-    showToast("DOZER SCOOP SMASH", "Bush Cleared by Boulder! +5 Hero Pts");
-    sfx.playDiscoveryChime();
+    if (!options?.silentToast) {
+        showToast("DOZER SCOOP SMASH", "Bush Cleared by Boulder! +5 Hero Pts");
+        sfx.playDiscoveryChime();
+    }
+}
+
+function restoreRock(r: RockInstance) {
+    r.destroyed = false;
+    r.respawnTimer = 0;
+    if (r.collider) {
+        r.collider.destroyed = false;
+        r.collider.r = r.origColliderR ?? (1.85 * 1.35 * r.s * 0.75);
+    }
+    if (r.bucket && r.bucket.rockMeshes) {
+        const { iRocks, iRockOut } = r.bucket.rockMeshes;
+        dummy.position.set(r.x, r.y + 0.92 * r.s, r.z);
+        dummy.scale.set(r.s * 1.35, r.s * 1.15, r.s * 1.25);
+        dummy.rotation.set(r.r1, r.r2, 0);
+        dummy.updateMatrix();
+        iRocks.setMatrixAt(r.instanceIdx, dummy.matrix);
+
+        dummy.scale.set(r.s * 1.35 * 1.08, r.s * 1.15 * 1.08, r.s * 1.25 * 1.08);
+        dummy.updateMatrix();
+        iRockOut.setMatrixAt(r.instanceIdx, dummy.matrix);
+
+        iRocks.instanceMatrix.needsUpdate = true;
+        iRockOut.instanceMatrix.needsUpdate = true;
+    }
+    spawnBurstParticles(r.x, r.y + 0.9 * r.s, r.z, 0x94a3b8, 8, 1.1);
+}
+
+function restoreTree(t: TreeInstance) {
+    t.destroyed = false;
+    t.respawnTimer = 0;
+    if (t.collider) {
+        t.collider.destroyed = false;
+        t.collider.r = t.origColliderR ?? (1.4 * t.s);
+    }
+    const arch = TREE_ARCHETYPES[t.archIdx];
+    const treeMeshes = t.bucket?.treeMeshes?.[t.archIdx];
+    if (treeMeshes && arch) {
+        const { iTrunks, iLeaves, iOutline } = treeMeshes;
+        dummy.position.set(t.x, t.y + arch.trunkY * t.s, t.z);
+        dummy.scale.set(t.s, t.s, t.s);
+        dummy.rotation.set(0, t.rot, 0);
+        dummy.updateMatrix();
+        iTrunks.setMatrixAt(t.instanceIdx, dummy.matrix);
+
+        dummy.position.set(t.x, t.y + arch.leavesY * t.s, t.z);
+        dummy.scale.set(t.s * arch.leavesScale[0], t.s * arch.leavesScale[1], t.s * arch.leavesScale[2]);
+        dummy.rotation.set(0, t.rot, 0);
+        dummy.updateMatrix();
+        iLeaves.setMatrixAt(t.instanceIdx, dummy.matrix);
+
+        dummy.scale.set(
+            t.s * arch.leavesScale[0] * arch.outlineScale[0],
+            t.s * arch.leavesScale[1] * arch.outlineScale[1],
+            t.s * arch.leavesScale[2] * arch.outlineScale[2]
+        );
+        dummy.updateMatrix();
+        iOutline.setMatrixAt(t.instanceIdx, dummy.matrix);
+
+        iTrunks.instanceMatrix.needsUpdate = true;
+        iLeaves.instanceMatrix.needsUpdate = true;
+        iOutline.instanceMatrix.needsUpdate = true;
+    }
+    spawnBurstParticles(t.x, t.y + 1.8 * t.s, t.z, 0x4ade80, 10, 1.2);
+}
+
+function restoreBush(b: BushInstance) {
+    b.destroyed = false;
+    b.respawnTimer = 0;
+    if (b.collider) {
+        b.collider.destroyed = false;
+        b.collider.r = b.origColliderR ?? (1.35 * 1.2 * b.s * 0.75);
+    }
+    if (b.bucket && b.bucket.bushMeshes) {
+        const { iBushes, iBushOut } = b.bucket.bushMeshes;
+        dummy.position.set(b.x, b.y + 0.55 * b.s, b.z);
+        dummy.scale.set(b.s * 1.25, b.s * 0.78, b.s * 1.15);
+        dummy.rotation.set(0, b.rot, 0);
+        dummy.updateMatrix();
+        iBushes.setMatrixAt(b.instanceIdx, dummy.matrix);
+
+        dummy.scale.set(b.s * 1.25 * 1.09, b.s * 0.78 * 1.09, b.s * 1.15 * 1.09);
+        dummy.updateMatrix();
+        iBushOut.setMatrixAt(b.instanceIdx, dummy.matrix);
+
+        iBushes.instanceMatrix.needsUpdate = true;
+        iBushOut.instanceMatrix.needsUpdate = true;
+    }
+    spawnBurstParticles(b.x, b.y + 0.6 * b.s, b.z, 0x84cc16, 8, 1.0);
+}
+
+export function updateVegetationRespawns(dt: number) {
+    if (_respawnQueue.length === 0) return;
+    for (let i = _respawnQueue.length - 1; i >= 0; i--) {
+        const entry = _respawnQueue[i];
+        const item = entry.item;
+        if (!item.destroyed) {
+            _respawnQueue.splice(i, 1);
+            continue;
+        }
+        item.respawnTimer = (item.respawnTimer ?? 0) - dt;
+        if (item.respawnTimer <= 0) {
+            if (entry.kind === 'ROCK') restoreRock(entry.item);
+            else if (entry.kind === 'TREE') restoreTree(entry.item);
+            else restoreBush(entry.item);
+            _respawnQueue.splice(i, 1);
+        }
+    }
+}
+
+export function checkMegatronCannonVegetation(
+    originX: number,
+    originZ: number,
+    heading: number,
+    range = 42.0,
+    beamRadius = 6.5
+): { rocks: number; trees: number; bushes: number } {
+    const counts = { rocks: 0, trees: 0, bushes: 0 };
+    if (worldState.activeArea !== 'SURFACE') return counts;
+
+    const fwdX = Math.sin(heading);
+    const fwdZ = Math.cos(heading);
+    const rightX = Math.cos(heading);
+    const rightZ = -Math.sin(heading);
+    const midX = originX + fwdX * (range * 0.5);
+    const midZ = originZ + fwdZ * (range * 0.5);
+    const queryRadius = range * 0.55 + beamRadius + 8;
+
+    const inBeam = (tx: number, tz: number, objRadius: number): boolean => {
+        const dx = tx - originX;
+        const dz = tz - originZ;
+        const along = dx * fwdX + dz * fwdZ;
+        if (along < -2.0 || along > range + objRadius) return false;
+        const lateral = Math.abs(dx * rightX + dz * rightZ);
+        return lateral <= beamRadius + objRadius;
+    };
+
+    const opts: ExplodeOptions = { silentToast: true, respawnSec: 28.0 };
+
+    const nearbyRocks = queryFoliageGrid(rockGrid, midX, midZ, queryRadius, _nearbyRocks);
+    for (let i = 0; i < nearbyRocks.length; i++) {
+        const r = nearbyRocks[i];
+        if (r.destroyed) continue;
+        if (inBeam(r.x, r.z, 1.85 * 1.35 * r.s * 0.85)) {
+            explodeRock(r, opts);
+            spawnBurstParticles(r.x, r.y + 1.2 * r.s, r.z, 0xa855f7, 16, 2.2);
+            counts.rocks++;
+        }
+    }
+
+    const nearbyTrees = queryFoliageGrid(treeGrid, midX, midZ, queryRadius, _nearbyTrees);
+    for (let i = 0; i < nearbyTrees.length; i++) {
+        const t = nearbyTrees[i];
+        if (t.destroyed) continue;
+        if (inBeam(t.x, t.z, 1.4 * t.s)) {
+            explodeTree(t, opts);
+            spawnBurstParticles(t.x, t.y + 2.0 * t.s, t.z, 0xa855f7, 16, 2.2);
+            counts.trees++;
+        }
+    }
+
+    const nearbyBushes = queryFoliageGrid(bushGrid, midX, midZ, queryRadius, _nearbyBushes);
+    for (let i = 0; i < nearbyBushes.length; i++) {
+        const b = nearbyBushes[i];
+        if (b.destroyed) continue;
+        if (inBeam(b.x, b.z, 1.35 * 1.2 * b.s * 0.85)) {
+            explodeBush(b, opts);
+            spawnBurstParticles(b.x, b.y + 0.7 * b.s, b.z, 0xa855f7, 12, 1.8);
+            counts.bushes++;
+        }
+    }
+
+    return counts;
 }
 
 export function waterTree(tree: TreeInstance, growthDelta: number) {

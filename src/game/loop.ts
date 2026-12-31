@@ -72,6 +72,8 @@ import {
     spawnPaintSplatParticles, respawnSingleBeacon
 } from '../world/emergencies.js';
 import { updateLivingWorldNPCs, updateBuddyBotAI } from '../world/npcs.js';
+import { updateVegetationRespawns } from '../world/vegetation.js';
+import { updateMegatronFusionBeam } from '../physics/player.js';
 import { updateInteractiveRoadProps } from '../world/props.js';
 import { updateDumpsters, isDumpsterNearPlayer } from '../world/dumpsters.js';
 import { beacons, updateEmergentRescues, activeParticles } from '../world/emergencies.js';
@@ -1410,6 +1412,8 @@ function updateSpeechBubbleProjection(dt: number) {
             updateEnergonCubes(dt, now);
             updateGoldenCrests(dt, now);
             updateInteractiveRoadProps(dt);
+            updateVegetationRespawns(dt);
+            updateMegatronFusionBeam(dt);
             updateDumpsters(dt, now);
             updateEmergentRescues(dt, now);
             updateVisitingAutobots(dt, now);

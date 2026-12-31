@@ -18,7 +18,8 @@ import type { BotMetaEntry, PlayerState, BuddyBotState } from '../types/game.js'
 
 type PlayerStateExt = PlayerState & { pitch?: number; roll?: number };
 type BuddyStateExt = BuddyBotState & { mode?: string; pitch?: number; roll?: number };
-import { checkBoulderScoopAttack, checkWaterCannonFoliage } from '../world/vegetation.js';
+import { checkBoulderScoopAttack, checkWaterCannonFoliage, checkMegatronCannonVegetation } from '../world/vegetation.js';
+import { checkMegatronVehicleBlast } from '../world/npcs.js';
 import { isDumpsterNearPlayer, triggerDumpsterHopperDump, collectFloatingGarbageNearSalvage } from '../world/dumpsters.js';
 import { isPlayerInRefuseTippingBay, triggerSalvageRefuseDump } from '../world/refuseCenter.js';
 import { SVG_ICONS } from '../ui/icons.js';
@@ -30,7 +31,7 @@ import { isNearWater, isPointInWater, getSurfaceHeight, getWaterSurfaceY } from 
 import { spawnEnergonLightningParticles, spawnSparkleGlints } from '../world/emergencies.js';
 import { highTideWorldShip, optimusWorldTrailer } from '../world/allies.js';
 import { morbotBattle } from '../world/morbot.js';
-import { camera } from '../rendering/scene.js';
+import { camera, scene as mainScene } from '../rendering/scene.js';
 import { renderMinimap } from '../ui/tacticalMap.js';
 import { triggerRatchetMedScannerPickup } from '../world/patients.js';
 import {
@@ -44,6 +45,54 @@ import {
 } from '../bots/customBot.js';
 import { triggerCustomVehicleAction, toggleTowWinchForBot } from '../world/customVehicleActions.js';
 import { triggerRailTunnelBoost } from '../world/railTunnel.js';
+        // Visible 3D Fusion Cannon Plasma Beam FX for Megatron
+        let _fusionBeamGroup: THREE.Group | null = null;
+        let _fusionBeamTimer = 0;
+
+        function spawnMegatronFusionBeam(originX: number, originY: number, originZ: number, heading: number, range = 42.0) {
+            const s = mainScene || (typeof window !== 'undefined' ? window.scene : null);
+            if (!s) return;
+            if (!_fusionBeamGroup) {
+                const g = new THREE.Group();
+                const coreGeo = new THREE.CylinderGeometry(0.32, 0.52, 1.0, 10);
+                coreGeo.rotateX(Math.PI / 2);
+                coreGeo.translate(0, 0, 0.5);
+                const core = new THREE.Mesh(
+                    coreGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+                );
+                const auraGeo = new THREE.CylinderGeometry(0.85, 1.35, 1.0, 12);
+                auraGeo.rotateX(Math.PI / 2);
+                auraGeo.translate(0, 0, 0.5);
+                const aura = new THREE.Mesh(
+                    auraGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.65 })
+                );
+                g.add(aura, core);
+                _fusionBeamGroup = g;
+                s.add(g);
+            }
+            const startX = originX + Math.sin(heading) * 3.8;
+            const startZ = originZ + Math.cos(heading) * 3.8;
+            _fusionBeamGroup.position.set(startX, originY, startZ);
+            _fusionBeamGroup.rotation.set(0, heading, 0);
+            _fusionBeamGroup.scale.set(1.0, 1.0, range);
+            _fusionBeamGroup.visible = true;
+            _fusionBeamTimer = 0.36;
+        }
+
+        export function updateMegatronFusionBeam(dt: number) {
+            if (!_fusionBeamGroup || _fusionBeamTimer <= 0) return;
+            _fusionBeamTimer = Math.max(0, _fusionBeamTimer - dt);
+            const t = _fusionBeamTimer / 0.36;
+            const width = 0.4 + Math.sin(t * Math.PI) * 1.1;
+            _fusionBeamGroup.scale.x = width;
+            _fusionBeamGroup.scale.y = width;
+            if (_fusionBeamTimer <= 0) {
+                _fusionBeamGroup.visible = false;
+            }
+        }
+
         export const BOT_CATCHPHRASES: Record<string, Record<string, string[]>> = {
             BOULDER: {
                 DEPLOY: [
@@ -2676,20 +2725,48 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
 
             if (player.botType === 'MEGATRON') {
+                const beamRange = 42.0;
+                const beamRadius = 6.5;
                 const aimX = player.pos.x + Math.sin(player.heading) * 10.5;
                 const aimZ = player.pos.z + Math.cos(player.heading) * 10.5;
+                const beamY = player.pos.y + (player.mode === 'VEHICLE' ? 2.6 : 3.2);
                 player.smashTimer = 0.58;
                 player.boostTimer = 0;
                 sfx.playSmash();
                 sfx.playRockBreak();
-                if (!isUnderground && worldState.activeArea !== 'MOON') {
-                    checkBoulderScoopAttack(player.pos.x, player.pos.y, player.pos.z, player.heading, 12.0);
+
+                let blastedRocks = 0;
+                let blastedTrees = 0;
+                let blastedBushes = 0;
+                let blastedVehicles = 0;
+
+                if (worldState.activeArea === 'SURFACE') {
+                    spawnMegatronFusionBeam(player.pos.x, beamY, player.pos.z, player.heading, beamRange);
+                    const veg = checkMegatronCannonVegetation(player.pos.x, player.pos.z, player.heading, beamRange, beamRadius);
+                    blastedRocks = veg.rocks;
+                    blastedTrees = veg.trees;
+                    blastedBushes = veg.bushes;
+                    blastedVehicles = checkMegatronVehicleBlast(player.pos.x, player.pos.z, player.heading, beamRange, beamRadius);
                 }
+
                 checkHitMorBotWithSpecialAbility(46.0, 'FUSION CANNON BLAST');
                 spawnBurstParticles(aimX, player.pos.y + 2.2, aimZ, 0xa855f7, 32, 2.6);
                 spawnBurstParticles(aimX, player.pos.y + 2.0, aimZ, 0xef4444, 22, 2.2);
                 spawnSparkleGlints(aimX, player.pos.y + 2.4, aimZ, 22);
-                showToast('FUSION CANNON BLAST!', 'Megatron fired a blazing dark-plasma shockwave!');
+
+                const hitSummary: string[] = [];
+                if (blastedRocks > 0) hitSummary.push(`${blastedRocks} rock${blastedRocks > 1 ? 's' : ''}`);
+                if (blastedTrees > 0) hitSummary.push(`${blastedTrees} tree${blastedTrees > 1 ? 's' : ''}`);
+                if (blastedBushes > 0) hitSummary.push(`${blastedBushes} bush${blastedBushes > 1 ? 'es' : ''}`);
+                if (blastedVehicles > 0) hitSummary.push(`${blastedVehicles} vehicle${blastedVehicles > 1 ? 's' : ''}`);
+
+                if (hitSummary.length > 0) {
+                    sfx.playDiscoveryChime();
+                    showToast('FUSION CANNON BLAST!', `Obliterated ${hitSummary.join(', ')}!`);
+                } else {
+                    showToast('FUSION CANNON BLAST!', 'Megatron fired a blazing dark-plasma shockwave!');
+                }
+
                 beacons.forEach(beacon => {
                     beacon.nodes.forEach(n => {
                         if (!n.cleared && Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 28.0) {

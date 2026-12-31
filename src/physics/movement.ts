@@ -95,6 +95,7 @@ interface MovementVehicleNPC {
     heading: number;
     halfWidth?: number;
     halfLength?: number;
+    exploded?: boolean;
     mass?: number;
     root: THREE.Object3D;
     routeType?: string;
@@ -412,6 +413,7 @@ waypointGroup.add(wpArrowCone);
                         if (d < bestNPCDist) { bestNPCDist = d; tappedNPC = humanNPCs[i]; }
                     }
                     for (let i = 0; i < vehicleNPCs.length; i++) {
+                        if ((vehicleNPCs[i] as unknown as { exploded?: boolean }).exploded) continue;
                         const d = Math.hypot(hitPoint.x - vehicleNPCs[i].x, hitPoint.z - vehicleNPCs[i].z);
                         if (d < bestNPCDist) { bestNPCDist = d; tappedNPC = vehicleNPCs[i]; }
                     }
@@ -1557,6 +1559,7 @@ waypointGroup.add(wpArrowCone);
                 const moveVehicles = vehicleNPCs as unknown as MovementVehicleNPC[];
                 for (let i = 0; i < moveVehicles.length; i++) {
                     const v = moveVehicles[i];
+                    if (v.exploded) continue;
                     const dx = player.pos.x - v.x;
                     const dz = player.pos.z - v.z;
                     if (dx * dx + dz * dz > 256) continue; // Broadphase squared distance > 16m

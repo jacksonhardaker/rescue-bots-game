@@ -275,8 +275,8 @@ function tryToggleTowWreckerWinch(s: THREE.Scene): boolean {
     let bestDist = 28.0;
 
     for (let i = 0; i < vehicleNPCs.length; i++) {
-        const v = vehicleNPCs[i] as unknown as { x?: number; z?: number; heading?: number; root?: THREE.Object3D; name?: string };
-        if (typeof v.x !== 'number' || typeof v.z !== 'number') continue;
+        const v = vehicleNPCs[i] as unknown as { x?: number; z?: number; heading?: number; root?: THREE.Object3D; name?: string; exploded?: boolean };
+        if (v.exploded || typeof v.x !== 'number' || typeof v.z !== 'number') continue;
         const d = Math.hypot(v.x - player.pos.x, v.z - player.pos.z);
         if (d < bestDist) {
             bestDist = d;

@@ -86,9 +86,62 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
     prevX?: number;
     prevZ?: number;
     pitch?: number;
+    exploded?: boolean;
+    explodeAnimTimer?: number;
+    explodeVelY?: number;
+    respawnTimer?: number;
 }
 
         // Dynamic Civilian Vehicle Headlight Materials & Projection Beams imported from materials.js
+
+        export function explodeVehicleNPC(v: LocalVehicleNPC, respawnSec = 25.0): boolean {
+            if (!v || v.exploded) return false;
+            v.exploded = true;
+            v.explodeAnimTimer = 0.55;
+            v.explodeVelY = 16.0;
+            v.respawnTimer = respawnSec;
+            v.currentSpeed = 0;
+
+            const gy = getSurfaceHeight(v.x, v.z);
+            spawnBurstParticles(v.x, gy + 1.6, v.z, 0xef4444, 24, 2.4);
+            spawnBurstParticles(v.x, gy + 1.8, v.z, 0xf97316, 20, 2.2);
+            spawnBurstParticles(v.x, gy + 2.0, v.z, 0xa855f7, 18, 2.4);
+            spawnBurstParticles(v.x, gy + 1.4, v.z, 0xfacc15, 14, 1.9);
+            sfx.playSmash();
+            sfx.playRockBreak();
+            return true;
+        }
+
+        export function checkMegatronVehicleBlast(
+            originX: number,
+            originZ: number,
+            heading: number,
+            range = 42.0,
+            beamRadius = 6.5
+        ): number {
+            if (worldState.activeArea !== 'SURFACE' || !vehicleNPCs || vehicleNPCs.length === 0) return 0;
+            const fwdX = Math.sin(heading);
+            const fwdZ = Math.cos(heading);
+            const rightX = Math.cos(heading);
+            const rightZ = -Math.sin(heading);
+            let blasted = 0;
+
+            for (let i = 0; i < vehicleNPCs.length; i++) {
+                const v = vehicleNPCs[i] as LocalVehicleNPC;
+                if (v.exploded) continue;
+                const dx = v.x - originX;
+                const dz = v.z - originZ;
+                const along = dx * fwdX + dz * fwdZ;
+                if (along < -2.0 || along > range + (v.halfLength || 3.3)) continue;
+                const lateral = Math.abs(dx * rightX + dz * rightZ);
+                if (lateral <= beamRadius + (v.halfWidth || 1.8)) {
+                    if (explodeVehicleNPC(v, 25.0)) {
+                        blasted++;
+                    }
+                }
+            }
+            return blasted;
+        }
 
         export function setCivilianVehicleHeadlights(active: boolean) {
             if (!vehicleNPCs || vehicleNPCs.length === 0) return;
@@ -744,6 +797,36 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
             // 2. Update Civilian Vehicles along Inner Ring, Outer Ring, N-S, and E-W Highways
             for (let i = 0; i < vehicleNPCs.length; i++) {
                 const v = vehicleNPCs[i] as LocalVehicleNPC;
+
+                // Handle exploded NPC vehicles (brief spinning launch, then hidden until respawn!)
+                if (v.exploded) {
+                    if ((v.explodeAnimTimer || 0) > 0) {
+                        v.explodeAnimTimer = Math.max(0, (v.explodeAnimTimer || 0) - dt);
+                        v.explodeVelY = (v.explodeVelY || 0) - 34.0 * dt;
+                        v.root.position.y += (v.explodeVelY || 0) * dt;
+                        v.root.rotation.x += dt * 7.5;
+                        v.root.rotation.z += dt * 6.2;
+                        if (v.explodeAnimTimer <= 0) {
+                            v.root.visible = false;
+                        }
+                    } else {
+                        v.root.visible = false;
+                        v.respawnTimer = Math.max(0, (v.respawnTimer || 0) - dt);
+                        if (v.respawnTimer <= 0) {
+                            v.exploded = false;
+                            v.explodeAnimTimer = 0;
+                            v.explodeVelY = 0;
+                            v.currentSpeed = v.cruiseSpeed * 0.5;
+                            const gy = getSurfaceHeight(v.x, v.z);
+                            v.root.position.set(v.x, gy, v.z);
+                            v.root.rotation.set(0, v.heading, 0);
+                            v.root.visible = true;
+                            spawnBurstParticles(v.x, gy + 1.4, v.z, 0x38bdf8, 12, 1.4);
+                        }
+                    }
+                    continue;
+                }
+
                 const distToPlayer = Math.hypot(player.pos.x - v.x, player.pos.z - v.z);
 
                 if (v.honkCooldown > 0) v.honkCooldown = Math.max(0, v.honkCooldown - dt);
@@ -791,6 +874,7 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
                 for (let j = 0; j < vehicleNPCs.length; j++) {
                     if (i === j) continue;
                     const o = vehicleNPCs[j] as LocalVehicleNPC;
+                    if (o.exploded) continue;
                     const odx = o.x - v.x;
                     const odz = o.z - v.z;
                     if (odx * odx + odz * odz > 1024) continue; // > 32m away
@@ -993,10 +1077,10 @@ export interface LocalVehicleNPC extends VehicleNPCEntry {
             // 2B. Civilian Vehicle vs Civilian Vehicle OBB Physical Separation (only near player)
             for (let i = 0; i < vehicleNPCs.length; i++) {
                 const vA = vehicleNPCs[i] as LocalVehicleNPC;
-                if (!vA.root.visible) continue;
+                if (!vA.root.visible || vA.exploded) continue;
                 for (let j = i + 1; j < vehicleNPCs.length; j++) {
                     const vB = vehicleNPCs[j] as LocalVehicleNPC;
-                    if (!vB.root.visible) continue;
+                    if (!vB.root.visible || vB.exploded) continue;
                     const dx = vB.x - vA.x;
                     const dz = vB.z - vA.z;
                     if (dx * dx + dz * dz > 144) continue; // > 12m away
