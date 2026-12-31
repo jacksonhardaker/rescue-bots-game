@@ -292,6 +292,126 @@ export function createTrashCanMesh(isRecycle = false) {
     return { root, bodyMesh, lidGroup, trashGroup };
 }
 
+// --- FLOATING OCEAN GARBAGE CLUSTERS (Skimmable by Salvage's Trash Collector Catamaran!) ---
+const matFloatBagDark = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: toonGrad3 });
+const matFloatBagGreen = new THREE.MeshToonMaterial({ color: 0x166534, gradientMap: toonGrad3 });
+const matFloatWood = new THREE.MeshToonMaterial({ color: 0xb45309, gradientMap: toonGrad3 });
+const matFloatRustBarrel = new THREE.MeshToonMaterial({ color: 0xea580c, gradientMap: toonGrad3 });
+const matFloatBottleBlue = new THREE.MeshToonMaterial({ color: 0x38bdf8, gradientMap: toonGrad3 });
+const matFloatBottleYellow = new THREE.MeshToonMaterial({ color: 0xfacc15, gradientMap: toonGrad3 });
+const matFloatTire = new THREE.MeshToonMaterial({ color: 0x0f172a, gradientMap: toonGrad3 });
+const matFloatRipple = new THREE.MeshBasicMaterial({
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide
+});
+
+export function createFloatingGarbageMesh(variant = 0) {
+    const root = new THREE.Group();
+    const bobGroup = new THREE.Group();
+    root.add(bobGroup);
+
+    // Subtle translucent water ripple ring on the ocean surface so players can spot debris easily
+    const rippleRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.45, 2.05, 18).rotateX(-Math.PI / 2),
+        matFloatRipple
+    );
+    rippleRing.position.y = 0.04;
+    rippleRing.userData.noOutline = true;
+    root.add(rippleRing);
+
+    const v = ((variant % 3) + 3) % 3;
+
+    if (v === 0) {
+        // Variant 0: Knotted Trash Bags + Floating Rusty Barrel + Plastic Bottles
+        const bag1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), matFloatBagDark);
+        bag1.scale.set(1.1, 0.85, 1.0);
+        bag1.position.set(-0.55, 0.24, 0.25);
+        const knot1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 6), matFloatBagDark);
+        knot1.position.set(-0.55, 0.78, 0.25);
+
+        const bag2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), matFloatBagGreen);
+        bag2.scale.set(1.05, 0.82, 0.95);
+        bag2.position.set(0.68, 0.2, 0.42);
+
+        const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 1.25, 10).rotateZ(Math.PI / 2),
+            matFloatRustBarrel
+        );
+        barrel.position.set(0.18, 0.24, -0.68);
+        barrel.rotation.y = 0.45;
+
+        const bottle1 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.56, 8).rotateZ(Math.PI / 2),
+            matFloatBottleBlue
+        );
+        bottle1.position.set(-0.85, 0.12, -0.58);
+        bottle1.rotation.y = -0.7;
+
+        const bottle2 = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.52, 8).rotateZ(Math.PI / 2),
+            matFloatBottleYellow
+        );
+        bottle2.position.set(0.95, 0.12, -0.18);
+        bottle2.rotation.y = 0.9;
+
+        bobGroup.add(bag1, knot1, bag2, barrel, bottle1, bottle2);
+    } else if (v === 1) {
+        // Variant 1: Drifting Wooden Crate + Rubber Tire + Milk Jugs
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.05), matFloatWood);
+        crate.position.set(-0.32, 0.25, -0.18);
+        crate.rotation.set(0.12, 0.4, -0.15);
+
+        const tire = new THREE.Mesh(
+            new THREE.TorusGeometry(0.52, 0.22, 8, 14).rotateX(Math.PI / 2),
+            matFloatTire
+        );
+        tire.position.set(0.75, 0.14, 0.35);
+        tire.rotation.z = 0.14;
+
+        const bag = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), matFloatBagDark);
+        bag.position.set(-0.78, 0.18, 0.65);
+
+        const jug = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.46, 0.26), matFloatBottleYellow);
+        jug.position.set(0.28, 0.18, 0.82);
+        jug.rotation.z = 0.55;
+
+        bobGroup.add(crate, tire, bag, jug);
+    } else {
+        // Variant 2: Plastic Flotsam Patch + Wooden Plank + Trash Bag + Buoy Scrap
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.48), matFloatWood);
+        plank.position.set(0.0, 0.08, -0.35);
+        plank.rotation.y = 0.35;
+
+        const bag1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), matFloatBagGreen);
+        bag1.scale.set(1.15, 0.8, 1.0);
+        bag1.position.set(0.55, 0.22, 0.38);
+
+        const bag2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 0), matFloatBagDark);
+        bag2.position.set(-0.62, 0.2, 0.35);
+
+        const bottleA = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.58, 8).rotateZ(Math.PI / 2),
+            matFloatBottleBlue
+        );
+        bottleA.position.set(-0.18, 0.14, 0.85);
+        bottleA.rotation.y = 0.4;
+
+        const drum = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.34, 0.34, 0.88, 10).rotateX(Math.PI / 2),
+            matFloatBottleYellow
+        );
+        drum.position.set(0.82, 0.2, -0.52);
+        drum.rotation.z = 0.6;
+
+        bobGroup.add(plank, bag1, bag2, bottleA, drum);
+    }
+
+    applyCartoonInkOutlines(bobGroup, 1.05, true);
+    return { root, bobGroup, rippleRing };
+}
+
 // --- COLLECTIBLES: GOLDEN ENERGON CUBE & GOLDEN CREST ---
 const energonCoreGeo = new THREE.OctahedronGeometry(1.05, 0);
 const energonShellGeo = new THREE.BoxGeometry(1.75, 1.75, 1.75);

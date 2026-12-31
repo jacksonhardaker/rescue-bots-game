@@ -110,9 +110,18 @@
             border-color: #38bdf8 !important;
         }
         .custom-bot-scroll {
+            overflow-y: auto;
             overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+            min-height: 0;
+            flex: 1 1 auto;
             padding-left: 2px;
             padding-right: 4px;
+        }
+        .custom-bot-scroll * {
+            touch-action: pan-y;
         }
         .custom-bot-scroll::-webkit-scrollbar {
             width: 4px;
@@ -136,10 +145,19 @@
             top: auto !important;
             right: auto !important;
         }
+        #bot-roster-panel {
+            max-height: 58vh;
+            max-height: min(58dvh, calc(100dvh - 9.5rem));
+            overflow: hidden;
+        }
         @media (min-width: 640px) {
             #bot-roster {
                 bottom: 2.25rem !important;
                 left: 2rem !important;
+            }
+            #bot-roster-panel {
+                max-height: 66vh;
+                max-height: min(66dvh, calc(100dvh - 10.5rem));
             }
         }
         .mono-font {

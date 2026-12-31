@@ -21,7 +21,7 @@ import { initRailway, RAIL_STATIONS } from './world/railway.js';
 import { initBuildings } from './world/buildings.js';
 import { buildInstancedVegetation } from './world/vegetation.js';
 import { initProps } from './world/props.js';
-import { initDumpsters, activeTrashCans } from './world/dumpsters.js';
+import { initDumpsters, activeTrashCans, activeFloatingGarbage } from './world/dumpsters.js';
 import { initRefuseCenter, REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from './world/refuseCenter.js';
 import { initTrainPassengers, getCarriedTrainPassengerCount } from './world/trainPassengers.js';
 import { initSeasonalWorld, ICE_RINK_POS, XMAS_TREE_POS } from './world/seasonal.js';
@@ -99,6 +99,7 @@ if (typeof window !== 'undefined') {
         showUpdateAvailableBanner,
         applyPendingServiceWorkerUpdate,
         activeTrashCans,
+        activeFloatingGarbage,
         getCarriedTrainPassengerCount
     });
 }

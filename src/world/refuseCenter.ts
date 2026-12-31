@@ -450,7 +450,7 @@ function syncSalvageHopperHUD() {
     if (_hopperSubEl) {
         _hopperSubEl.textContent = dist <= 17.5
             ? 'In Tipping Bay! Press Action to Dump Hopper!'
-            : (load >= MAX_SALVAGE_HOPPER_LOAD ? 'Hopper FULL! Tap to navigate to Refuse Center!' : 'Collect trash cans & dumpsters or dump at Refuse Center');
+            : (load >= MAX_SALVAGE_HOPPER_LOAD ? 'Hopper FULL! Tap to navigate to Refuse Center!' : 'Collect trash cans, dumpsters & ocean garbage or dump at Refuse Center');
     }
     if (_hopperNavEl) {
         if (dist <= 17.5) {

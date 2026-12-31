@@ -19,7 +19,7 @@ import type { BotMetaEntry, PlayerState, BuddyBotState } from '../types/game.js'
 type PlayerStateExt = PlayerState & { pitch?: number; roll?: number };
 type BuddyStateExt = BuddyBotState & { mode?: string; pitch?: number; roll?: number };
 import { checkBoulderScoopAttack, checkWaterCannonFoliage } from '../world/vegetation.js';
-import { isDumpsterNearPlayer, triggerDumpsterHopperDump } from '../world/dumpsters.js';
+import { isDumpsterNearPlayer, triggerDumpsterHopperDump, collectFloatingGarbageNearSalvage } from '../world/dumpsters.js';
 import { isPlayerInRefuseTippingBay, triggerSalvageRefuseDump } from '../world/refuseCenter.js';
 import { SVG_ICONS } from '../ui/icons.js';
 
@@ -2407,6 +2407,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                     player.scoopTimer = 1.3;
                     player.smashTimer = 0.5;
                     sfx.playRockBreak();
+                    const skimmedCount = collectFloatingGarbageNearSalvage(player, 18.0);
                     checkHitMorBotWithSpecialAbility(34.0, "OCEAN SKIMMER SCOOP");
                     beacons.forEach(beacon => {
                         beacon.nodes.forEach(n => {
@@ -2417,7 +2418,12 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                     });
                     spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, 0.2, player.pos.z + Math.cos(player.heading) * 4.0, 0x84cc16, 20, 1.8);
                     spawnBurstParticles(player.pos.x + Math.sin(player.heading) * 4.0, 0.2, player.pos.z + Math.cos(player.heading) * 4.0, 0x0284c7, 16, 1.6);
-                    showToast("OCEAN SKIMMER SCOOP!", "Catamaran collection scoop deployed to recover ocean debris!");
+                    showToast(
+                        skimmedCount > 0 ? `OCEAN SKIMMER SCOOP! (${skimmedCount})` : "OCEAN SKIMMER SCOOP!",
+                        skimmedCount > 0
+                            ? `Scooped ${skimmedCount} floating garbage patch${skimmedCount > 1 ? 'es' : ''} into Salvage's hopper!`
+                            : "Catamaran collection scoop deployed to recover ocean debris!"
+                    );
                     return;
                 }
 
@@ -2430,6 +2436,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                     player.scoopTimer = 1.2;
                     player.smashTimer = 0.5;
                     sfx.playRockBreak();
+                    collectFloatingGarbageNearSalvage(player, 12.0);
                 }
                 beacons.forEach(beacon => {
                     beacon.nodes.forEach(n => {

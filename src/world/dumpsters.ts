@@ -1,17 +1,17 @@
 // Griffin Rock Interactive Commercial Recycling Dumpsters, Curbside Trash Cans & Salvage Hopper Mechanic
 import * as THREE from 'three';
 import type { ColliderItem, PlayerState } from '../types/game.js';
-import { getSurfaceHeight, getTerrainHeight, isPointOnRoad, isPointInWater } from './terrain.js';
+import { getSurfaceHeight, getTerrainHeight, getWaterSurfaceY, isPointOnRoad, isPointInWater } from './terrain.js';
 import { isPointNearAnyRailway } from './railway.js';
 import { toonGrad3, toonGrad4, matDarkSteel, matChrome, matInkOutline } from '../rendering/materials.js';
 import { player, botRigs, worldColliders, registerCullableObject, worldState } from '../state/gameState.js';
 import { sfx } from '../audio/soundFX.js';
 import { showToast, triggerNPCSpeech, type SpeechTarget } from '../ui/dialogs.js';
 import { progression, saveProgression } from '../progression/progression.js';
-import { spawnBurstParticles, spawnSparkleGlints } from './emergencies.js';
-import { createDumpsterMesh, createTrashCanMesh } from './propModels.js';
+import { spawnBurstParticles, spawnSparkleGlints, spawnWaterWakeParticles } from './emergencies.js';
+import { createDumpsterMesh, createTrashCanMesh, createFloatingGarbageMesh } from './propModels.js';
 
-export { createDumpsterMesh, createTrashCanMesh };
+export { createDumpsterMesh, createTrashCanMesh, createFloatingGarbageMesh };
 
 export const MAX_SALVAGE_HOPPER_LOAD = 8;
 
@@ -37,8 +37,94 @@ export interface DumpsterInstance {
     tipAngle?: number;
 }
 
+export interface FloatingGarbageInstance {
+    id: number;
+    name: string;
+    x: number;
+    z: number;
+    origX: number;
+    origZ: number;
+    phase: number;
+    rotSpeed: number;
+    mesh: THREE.Group;
+    bobGroup: THREE.Group;
+    rippleRing: THREE.Mesh;
+    collected: boolean;
+    collecting: boolean;
+    collectTimer: number;
+    respawnTimer: number;
+}
+
 export const activeDumpsters: DumpsterInstance[] = [];
 export const activeTrashCans: DumpsterInstance[] = [];
+export const activeFloatingGarbage: FloatingGarbageInstance[] = [];
+
+// Curated Floating Ocean Garbage Clusters around Griffin Rock & Wayward Channel
+export const FLOATING_GARBAGE_CANDIDATES = [
+    // South Harbor Bay Inlet (right off the South Harbor docks!)
+    { name: "South Harbor Bay Flotsam", x: -42, z: 1248 },
+    { name: "South Harbor Pier Drift", x: 36, z: 1254 },
+    { name: "Harbor Channel Debris", x: -86, z: 1298 },
+    { name: "Harbor East Buoy Litter", x: 92, z: 1306 },
+    { name: "Ferry Lane Floating Trash", x: -16, z: 1345 },
+    { name: "Outer Harbor Breakwater Drift", x: 64, z: 1388 },
+    { name: "High Tide Approach Flotsam", x: -95, z: 1412 },
+    { name: "South Bay Open Water Patch", x: 18, z: 1442 },
+    // Wayward Channel (between Griffin Rock & Wayward Island)
+    { name: "Wayward North Channel Drift", x: 1585, z: 430 },
+    { name: "Wayward Causeway North Flotsam", x: 1645, z: 468 },
+    { name: "Wayward Causeway South Flotsam", x: 1610, z: 615 },
+    { name: "Wayward South Channel Debris", x: 1550, z: 685 },
+    { name: "Wayward Pier Cove Litter", x: 1745, z: 335 },
+    // Sunny Sands & SW Coastline
+    { name: "Sunny Sands Offshore Flotsam", x: -1160, z: 1240 },
+    { name: "Airport Coastline Drift", x: -920, z: 1480 },
+    { name: "South-West Reef Debris", x: -1360, z: 1020 },
+    // East Lighthouse & NE Coastline
+    { name: "Lighthouse Point Flotsam", x: 1660, z: 95 },
+    { name: "East Reef Floating Trash", x: 1690, z: -180 },
+    { name: "North-East Cove Drift", x: 1490, z: -960 },
+    // North & West Coastline
+    { name: "North Observatory Bay Debris", x: 120, z: -1780 },
+    { name: "North-West Cliff Flotsam", x: -820, z: -1580 },
+    { name: "West Tech Cove Drift", x: -1760, z: 110 },
+    { name: "West Bay Floating Litter", x: -1690, z: -380 },
+    { name: "South-East Harbor Outer Drift", x: 420, z: 1680 }
+];
+
+export function isSafeWaterGarbageSpot(x: number, z: number): boolean {
+    if (!isPointInWater(x, z)) return false;
+    if (getTerrainHeight(x, z) > -1.2) return false;
+    for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2;
+        const sx = x + Math.cos(ang) * 5.0;
+        const sz = z + Math.sin(ang) * 5.0;
+        if (!isPointInWater(sx, sz) || getTerrainHeight(sx, sz) > -0.9) return false;
+    }
+    for (let i = 0; i < worldColliders.length; i++) {
+        const c = worldColliders[i];
+        const minClear = (c.r || 2.0) + 5.5;
+        if (Math.hypot(x - c.x, z - c.z) < minClear) return false;
+    }
+    return true;
+}
+
+function resolveSafeWaterSpot(rawX: number, rawZ: number): { x: number; z: number } | null {
+    if (isSafeWaterGarbageSpot(rawX, rawZ)) return { x: rawX, z: rawZ };
+    const radii = [10, 22, 38, 56, 80, 110];
+    for (let ri = 0; ri < radii.length; ri++) {
+        const rad = radii[ri];
+        for (let ai = 0; ai < 12; ai++) {
+            const ang = (ai / 12) * Math.PI * 2;
+            const cx = rawX + Math.cos(ang) * rad;
+            const cz = rawZ + Math.sin(ang) * rad;
+            if (isSafeWaterGarbageSpot(cx, cz)) {
+                return { x: Math.round(cx), z: Math.round(cz) };
+            }
+        }
+    }
+    return null;
+}
 
 // ---------------------------------------------------------------------
 // Dumpster Locations across Griffin Rock
@@ -135,6 +221,7 @@ export function initDumpsters(scene?: THREE.Scene | null) {
 
     activeDumpsters.length = 0;
     activeTrashCans.length = 0;
+    activeFloatingGarbage.length = 0;
 
     DUMPSTER_LOCATIONS.forEach((loc, idx) => {
         const { root, bodyMesh, lidGroup, trashGroup } = createDumpsterMesh();
@@ -217,8 +304,40 @@ export function initDumpsters(scene?: THREE.Scene | null) {
         activeTrashCans.push(canObj);
     });
 
+    // Spawn validated Floating Ocean Garbage Clusters in open water around Griffin Rock!
+    const waterY = getWaterSurfaceY();
+    FLOATING_GARBAGE_CANDIDATES.forEach((cand, idx) => {
+        const safe = resolveSafeWaterSpot(cand.x, cand.z);
+        if (!safe) return;
+        const { root, bobGroup, rippleRing } = createFloatingGarbageMesh(idx);
+        root.position.set(safe.x, waterY, safe.z);
+        root.rotation.y = (idx * 1.37) % (Math.PI * 2);
+
+        s.add(root);
+        registerCullableObject(root, safe.x, waterY + 0.5, safe.z, 12.0);
+
+        activeFloatingGarbage.push({
+            id: 2000 + idx,
+            name: cand.name,
+            x: safe.x,
+            z: safe.z,
+            origX: safe.x,
+            origZ: safe.z,
+            phase: idx * 0.93,
+            rotSpeed: (idx % 2 === 0 ? 1 : -1) * (0.14 + (idx % 3) * 0.05),
+            mesh: root,
+            bobGroup,
+            rippleRing,
+            collected: false,
+            collecting: false,
+            collectTimer: 0,
+            respawnTimer: 0
+        });
+    });
+
     if (typeof window !== 'undefined') {
         window.activeDumpsters = activeDumpsters;
+        window.activeFloatingGarbage = activeFloatingGarbage;
         window.getNearestDumpster = getNearestDumpster;
         window.triggerDumpsterHopperDump = triggerDumpsterHopperDump;
     }
@@ -292,11 +411,144 @@ export function triggerDumpsterHopperDump(playerRef: PlayerState | null): boolea
     return true;
 }
 
+export function isFloatingGarbageNearPlayer(playerRef: PlayerState | null, threshold = 18.0): boolean {
+    if (worldState.activeArea !== 'SURFACE' || !playerRef || !playerRef.pos) return false;
+    for (let i = 0; i < activeFloatingGarbage.length; i++) {
+        const fg = activeFloatingGarbage[i];
+        if (fg.collected || fg.collecting) continue;
+        if (Math.hypot(playerRef.pos.x - fg.x, playerRef.pos.z - fg.z) < threshold) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function collectFloatingGarbageNearSalvage(playerRef: PlayerState | null, radius = 18.0): number {
+    if (worldState.activeArea !== 'SURFACE' || !playerRef || playerRef.botType !== 'SALVAGE' || !playerRef.pos) {
+        return 0;
+    }
+    let started = 0;
+    for (let i = 0; i < activeFloatingGarbage.length; i++) {
+        const fg = activeFloatingGarbage[i];
+        if (fg.collected || fg.collecting) continue;
+        if (Math.hypot(playerRef.pos.x - fg.x, playerRef.pos.z - fg.z) <= radius) {
+            fg.collecting = true;
+            fg.collectTimer = 0.45;
+            started++;
+        }
+    }
+    if (started > 0) {
+        sfx.playWaterSpray();
+        sfx.playMagnetZap();
+    }
+    return started;
+}
+
 // ---------------------------------------------------------------------
 // Animation Loop: Lift, Tip, Spill Recyclable Scrap & Lower Back Down
 // ---------------------------------------------------------------------
 export function updateDumpsters(dt: number, now: number) {
-    void now;
+    // 0. Floating Ocean Garbage Bobbing, Auto-Skimming & Respawn
+    if (worldState.activeArea === 'SURFACE' && activeFloatingGarbage.length > 0) {
+        const waterY = getWaterSurfaceY();
+        const tSec = now * 0.001;
+        const isSalvageActive = player.botType === 'SALVAGE';
+        const isSalvageBoatOrWater = isSalvageActive && (
+            (player.boatMorph ?? 0) > 0.35 ||
+            (player.targetBoatMorph ?? 0) > 0.5 ||
+            isPointInWater(player.pos.x, player.pos.z)
+        );
+
+        for (let i = 0; i < activeFloatingGarbage.length; i++) {
+            const fg = activeFloatingGarbage[i];
+
+            if (fg.collected) {
+                fg.respawnTimer += dt;
+                if (fg.respawnTimer > 50.0) {
+                    fg.collected = false;
+                    fg.collecting = false;
+                    fg.collectTimer = 0;
+                    fg.respawnTimer = 0;
+                    fg.x = fg.origX;
+                    fg.z = fg.origZ;
+                    fg.mesh.position.set(fg.origX, waterY, fg.origZ);
+                    fg.mesh.scale.setScalar(1);
+                    fg.mesh.visible = true;
+                }
+                continue;
+            }
+
+            if (fg.collecting) {
+                fg.collectTimer = Math.max(0, fg.collectTimer - dt);
+                const p = 1.0 - fg.collectTimer / 0.45;
+                const hopX = player.pos.x - Math.sin(player.heading) * 0.6;
+                const hopZ = player.pos.z - Math.cos(player.heading) * 0.6;
+                const arcY = THREE.MathUtils.lerp(waterY, player.pos.y + 1.8, p) + Math.sin(p * Math.PI) * 2.1;
+                fg.mesh.position.set(
+                    THREE.MathUtils.lerp(fg.x, hopX, p),
+                    arcY,
+                    THREE.MathUtils.lerp(fg.z, hopZ, p)
+                );
+                fg.mesh.scale.setScalar(Math.max(0.08, 1.0 - p * 0.88));
+                fg.bobGroup.rotation.y += dt * 9.0;
+
+                if (fg.collectTimer <= 0) {
+                    fg.collecting = false;
+                    fg.collected = true;
+                    fg.respawnTimer = 0;
+                    fg.mesh.visible = false;
+
+                    const prevLoad = player.salvageHopperLoad || 0;
+                    const nextLoad = Math.min(MAX_SALVAGE_HOPPER_LOAD, prevLoad + 1);
+                    player.salvageHopperLoad = nextLoad;
+
+                    const heroGain = 15;
+                    const energonGain = 8;
+                    progression.heroPoints = (Number(progression.heroPoints) || 0) + heroGain;
+                    progression.energonCollected = (Number(progression.energonCollected) || 0) + energonGain;
+                    progression.totalEnergonCubes = (Number(progression.totalEnergonCubes) || 0) + 1;
+                    saveProgression();
+
+                    sfx.playStuntChime();
+                    sfx.playDockClank();
+                    spawnWaterWakeParticles(fg.origX, waterY + 0.15, fg.origZ, 6);
+                    spawnBurstParticles(player.pos.x, player.pos.y + 1.8, player.pos.z, 0x84cc16, 16, 1.5);
+                    spawnBurstParticles(player.pos.x, player.pos.y + 1.6, player.pos.z, 0x38bdf8, 12, 1.4);
+                    spawnSparkleGlints(player.pos.x, player.pos.y + 2.0, player.pos.z, 12);
+
+                    const fullHint = nextLoad >= MAX_SALVAGE_HOPPER_LOAD
+                        ? "Hopper FULL! Haul to Griffin Rock Refuse Center!"
+                        : `Hopper Load: ${nextLoad}/${MAX_SALVAGE_HOPPER_LOAD} • Dump at Refuse Center for bonus!`;
+                    showToast(
+                        "OCEAN GARBAGE SKIMMED!",
+                        `+${heroGain} Hero Pts • +${energonGain} Energon • ${fullHint}`
+                    );
+                }
+                continue;
+            }
+
+            // Gentle ocean wave bobbing, rocking & ripple pulse
+            const wave = Math.sin(tSec * 2.2 + fg.phase);
+            const sway = Math.cos(tSec * 1.7 + fg.phase * 1.3);
+            fg.mesh.position.set(fg.x, waterY + wave * 0.15, fg.z);
+            fg.bobGroup.rotation.x = wave * 0.12;
+            fg.bobGroup.rotation.z = sway * 0.14;
+            fg.bobGroup.rotation.y += fg.rotSpeed * dt;
+            const ringScale = 0.92 + (wave * 0.5 + 0.5) * 0.24;
+            fg.rippleRing.scale.setScalar(ringScale);
+
+            // Auto-skim when Salvage's Trash Collector Catamaran glides over floating garbage!
+            if (isSalvageBoatOrWater && player.dumpsterTimer <= 0 && (player.refuseDumpTimer || 0) <= 0) {
+                const dist = Math.hypot(player.pos.x - fg.x, player.pos.z - fg.z);
+                if (dist < 6.4) {
+                    fg.collecting = true;
+                    fg.collectTimer = 0.45;
+                    player.scoopTimer = Math.max(player.scoopTimer || 0, 0.75);
+                    sfx.playWaterSpray();
+                }
+            }
+        }
+    }
     // 1. Refill emptied dumpsters & trash cans periodically
     for (let i = 0; i < activeDumpsters.length; i++) {
         const d = activeDumpsters[i];

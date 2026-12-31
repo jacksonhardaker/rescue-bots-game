@@ -223,17 +223,36 @@ import { enterRailTunnel, exitRailTunnel, setRailTunnelTouch, triggerRailTunnelB
             cycleBuddyBot();
         });
 
-        // Bind Bottom-Left 4-Bot Roster Cards
+        // Bind Bottom-Left Bot Roster Cards (supports native iPad vertical scrolling + instant taps)
         document.querySelectorAll<HTMLElement>('.bot-card').forEach(card => {
             const botType = card.dataset.bot;
             if (!botType) return;
+            let startX = 0;
+            let startY = 0;
+            let moved = false;
+            let lastTouchTap = 0;
             card.addEventListener('touchstart', e => {
-                e.preventDefault();
+                if (e.touches.length !== 1) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                moved = false;
+            }, { passive: true });
+            card.addEventListener('touchmove', e => {
+                if (e.touches.length !== 1 || moved) return;
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+                if (Math.hypot(dx, dy) > 8) moved = true;
+            }, { passive: true });
+            card.addEventListener('touchend', e => {
+                if (moved) return;
                 e.stopPropagation();
+                lastTouchTap = Date.now();
                 switchRescueBot(botType);
-            }, { passive: false });
+            }, { passive: true });
             card.addEventListener('click', e => {
                 e.preventDefault();
+                e.stopPropagation();
+                if (Date.now() - lastTouchTap < 450) return;
                 switchRescueBot(botType);
             });
         });
