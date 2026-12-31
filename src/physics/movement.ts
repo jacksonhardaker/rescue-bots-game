@@ -1662,22 +1662,53 @@ waypointGroup.add(wpArrowCone);
                 player.grounded = true;
             } else if (isFlyingCopter) {
                 const maxFlyAlt = isUnderground ? 14 : 95;
-                const minFlyAlt = (isSeaplaneVeh || (player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE')) ? 0 : 2;
-                if (isActionActive('secondaryAction')) player.flightAlt = Math.min(maxFlyAlt, player.flightAlt + 28 * dt);
+                const isStratosphereJet = player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE' && !isWaterBoat;
+                const wasStratGrounded = isStratosphereJet && player.grounded;
+                const minFlyAlt = (isSeaplaneVeh || isStratosphereJet) ? 0 : 2;
+                if (isActionActive('secondaryAction')) {
+                    if (isStratosphereJet && player.flightAlt <= 0.35) {
+                        player.speed = Math.max(player.speed, 38);
+                    }
+                    player.flightAlt = Math.min(maxFlyAlt, player.flightAlt + 28 * dt);
+                }
                 if (isActionActive('descendAction')) player.flightAlt = Math.max(minFlyAlt, player.flightAlt - 28 * dt);
+
+                // Runway rotation liftoff: rolling fast on the ground naturally lifts Stratosphere's nose into flight!
+                if (isStratosphereJet && player.flightAlt <= 0.35 && Math.abs(player.speed) >= 58 && !isActionActive('descendAction')) {
+                    player.flightAlt = Math.min(maxFlyAlt, player.flightAlt + 22 * dt);
+                }
+
                 if (player.flightAlt > maxFlyAlt) player.flightAlt = maxFlyAlt;
                 const seaplaneOnWater = isSeaplaneVeh && isPointInWater(player.pos.x, player.pos.z) && player.flightAlt <= 0.45;
+                const stratosphereOnGround = isStratosphereJet && player.flightAlt <= 0.35;
                 const baseSurfaceY = seaplaneOnWater ? (getWaterSurfaceY() + 0.12) : centerGroundY;
-                const hoverBob = seaplaneOnWater ? Math.sin(now * 0.005) * 0.08 : Math.sin(now * 0.004) * 0.45;
-                const targetHoverY = baseSurfaceY + (seaplaneOnWater ? 0 : player.flightAlt) + hoverBob;
-                player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetHoverY, Math.min(1, dt * 5.5));
+                const bobBlend = isStratosphereJet ? Math.min(1, Math.max(0, (player.flightAlt - 0.35) / 2.2)) : 1;
+                const hoverBob = seaplaneOnWater
+                    ? Math.sin(now * 0.005) * 0.08
+                    : Math.sin(now * 0.004) * 0.45 * bobBlend;
+                const targetHoverY = baseSurfaceY + ((seaplaneOnWater || stratosphereOnGround) ? 0 : player.flightAlt) + hoverBob;
+                player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetHoverY, Math.min(1, dt * (stratosphereOnGround ? 10.0 : 5.5)));
                 player.vy = 0;
-                player.grounded = seaplaneOnWater;
+                player.grounded = seaplaneOnWater || stratosphereOnGround;
+
+                if (isStratosphereJet && wasStratGrounded !== stratosphereOnGround) {
+                    if (stratosphereOnGround) {
+                        sfx.playTireSqueal();
+                        spawnBurstParticles(player.pos.x, centerGroundY + 0.4, player.pos.z, 0xe2e8f0, 12, 1.3);
+                    }
+                    syncHUDToActiveBot();
+                }
+
                 const altEl = document.getElementById('altitude-readout');
                 if (altEl) {
-                    altEl.textContent = seaplaneOnWater
-                        ? 'WATER TAXI'
-                        : `ALT: ${String(Math.round(Math.max(0, player.pos.y - baseSurfaceY))).padStart(2, '0')}m`;
+                    if (seaplaneOnWater) {
+                        altEl.textContent = 'WATER TAXI';
+                    } else if (stratosphereOnGround) {
+                        const onRunway = getZoneName(player.pos.x, player.pos.z) === 'GRIFFIN ROCK AIRPORT';
+                        altEl.textContent = onRunway ? 'RUNWAY TAXI' : 'GROUND TAXI';
+                    } else {
+                        altEl.textContent = `ALT: ${String(Math.round(Math.max(0, player.pos.y - baseSurfaceY))).padStart(2, '0')}m`;
+                    }
                 }
             } else {
                 // Standard Ground & Jump Gravity

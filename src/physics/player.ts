@@ -987,11 +987,12 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             const jumpIconEl = document.getElementById('jump-icon');
             const jumpLabelEl = document.getElementById('jump-label');
             if (isFlyingCopter) {
-                btnDescend?.classList.remove('hidden');
+                const isStratosphereGroundedJet = player.botType === 'STRATOSPHERE' && isVeh && !isBoat && (player.flightAlt || 0) <= 0.35;
+                btnDescend?.classList.toggle('hidden', isStratosphereGroundedJet);
                 altSep?.classList.remove('hidden');
                 altReadout?.classList.remove('hidden');
                 if (jumpIconEl) jumpIconEl.innerHTML = SVG_ICONS.ASCEND;
-                if (jumpLabelEl) jumpLabelEl.textContent = 'ASCEND';
+                if (jumpLabelEl) jumpLabelEl.textContent = isStratosphereGroundedJet ? 'TAKE OFF' : 'ASCEND';
             } else {
                 btnDescend?.classList.add('hidden');
                 altSep?.classList.add('hidden');
@@ -1161,14 +1162,24 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
 
             // If switching to Blades, docked Quickshadow, flying custom bot, or a flying hidden vehicle while already in flight mode, lift into flight
+            // (Stratosphere in Vehicle Jet Mode stays grounded on his wheels unless already airborne!)
             const isNewBotFlying = ((newBotType === 'BLADES' || newBotType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                                    (newBotType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                                    (isCustomBotFlyingVehicle(newBotType) && player.mode === 'VEHICLE') ||
                                    (isCustomBotFlyingDino(newBotType) && player.mode === 'DINO') ||
                                    isBotFlyingHiddenVehicle(newBotType, player.mode);
             if (isNewBotFlying) {
-                player.flightAlt = Math.max(player.flightAlt, 14);
-                player.grounded = false;
+                if (newBotType === 'STRATOSPHERE' && player.mode === 'VEHICLE') {
+                    if ((player.flightAlt || 0) <= 0.35) {
+                        player.flightAlt = 0;
+                        player.grounded = true;
+                    } else {
+                        player.grounded = false;
+                    }
+                } else {
+                    player.flightAlt = Math.max(player.flightAlt, 14);
+                    player.grounded = false;
+                }
             } else {
                 player.flightAlt = 0;
             }
@@ -1698,14 +1709,20 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.targetDinoMorph = 0.0;
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
-                if (player.botType === 'BLADES' || player.botType === 'STRATOSPHERE' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW')) || isCustomBotFlyingVehicle(player.botType)) {
+                if (player.botType === 'STRATOSPHERE') {
+                    // Stratosphere transforms onto his tricycle landing gear on the ground (taxi, then take off!)
+                    player.flightAlt = 0;
+                    player.grounded = true;
+                } else if (player.botType === 'BLADES' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW')) || isCustomBotFlyingVehicle(player.botType)) {
                     player.flightAlt = Math.max(player.flightAlt, 16);
                     player.grounded = false;
                 } else {
                     player.flightAlt = 0;
                 }
                 speakBotCatchphrase(player.botType, 'TO_VEHICLE');
-                if (player.botType !== 'HIGHTIDE' && inWater) {
+                if (player.botType === 'STRATOSPHERE' && !inWater) {
+                    showToast("JUMBO RESCUE JET READY!", "Taxi on the ground, build speed or tap TAKE OFF to fly, and LOWER to land!");
+                } else if (player.botType !== 'HIGHTIDE' && inWater) {
                     const bName = BOT_METADATA[player.botType]?.boatName || 'BOAT';
                     showToast(`${bName} MODE!`, `${BOT_METADATA[player.botType].name} transformed into ${bName}!`);
                 }
@@ -2962,6 +2979,18 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                              (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                              isBotFlyingHiddenVehicle(player.botType, player.mode));
             if (isFlying) {
+                const isStratosphereTakeoff = player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE' && (player.flightAlt || 0) <= 0.35;
+                if (isStratosphereTakeoff) {
+                    player.flightAlt = 14;
+                    player.grounded = false;
+                    player.speed = Math.max(player.speed, 42);
+                    sfx.playFlightAscend();
+                    sfx.playWarpWhoosh();
+                    spawnBurstParticles(player.pos.x, player.pos.y + 0.5, player.pos.z, 0x38bdf8, 16, 1.8);
+                    showToast("CLEARED FOR TAKEOFF!", "Stratosphere lifted off! Tap LOWER anytime to land & taxi.");
+                    syncHUDToActiveBot();
+                    return;
+                }
                 player.flightAlt = Math.min(95, player.flightAlt + 12);
                 sfx.playFlightAscend();
                 checkHitMorBotWithSpecialAbility(48.0, player.botType === 'QUICKSHADOW' ? "STEALTH BOMBER STRIKE" : (isBotFlyingHiddenVehicle(player.botType, player.mode) ? "VTOL SONIC PULSE" : "ROTOR GALE"));
@@ -2987,9 +3016,18 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                              (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                              isBotFlyingHiddenVehicle(player.botType, player.mode));
             if (isFlying) {
+                const wasAirborne = (player.flightAlt || 0) > 0.35;
                 const minAlt = player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE' ? 0 : 2;
                 player.flightAlt = Math.max(minAlt, player.flightAlt - 12);
                 sfx.playFlightDescend();
+                if (player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE' && wasAirborne && player.flightAlt <= 0.35) {
+                    player.flightAlt = 0;
+                    player.grounded = true;
+                    sfx.playTireSqueal();
+                    spawnBurstParticles(player.pos.x, player.pos.y + 0.4, player.pos.z, 0xe2e8f0, 14, 1.4);
+                    showToast("TOUCHDOWN!", "Stratosphere landed on tricycle gear — ready to taxi!");
+                    syncHUDToActiveBot();
+                }
             }
         }
 
