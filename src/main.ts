@@ -31,6 +31,7 @@ import {
     TRUCK_DEPOT_POS, TRUCK_DEPOT_PAD_POS
 } from './world/truckDepot.js';
 import { getCustomWorldActionCounts } from './world/customVehicleActions.js';
+import { initAirportAndSecretAlcove, AIRPORT_POS, MEGATRON_HIDEOUT_POS } from './world/airport.js';
 import { initWeather, WEATHER_MODES, cycleWeatherMode } from './world/weather.js';
 import { initUnderground } from './world/underground.js';
 import './world/space.js';
@@ -92,6 +93,8 @@ if (typeof window !== 'undefined') {
         openTruckDepot,
         closeTruckDepot,
         getCustomWorldActionCounts,
+        AIRPORT_POS,
+        MEGATRON_HIDEOUT_POS,
         checkForGameUpdate,
         showUpdateAvailableBanner,
         applyPendingServiceWorkerUpdate,
@@ -127,6 +130,7 @@ export function initGame() {
     initRefuseCenter(scene);
     initBotGarage(scene);
     initTruckDepot(scene);
+    initAirportAndSecretAlcove(scene);
     initDumpsters(scene);
     initSeasonalWorld(scene);
     initWeather(scene);

@@ -855,6 +855,50 @@ export const SVG_ICONS: Record<string, string> = {
                 <circle cx="9" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
                 <circle cx="15" cy="23.5" r="2.8" fill="#334155" stroke="#f8fafc" stroke-width="1.2"/>
             </svg>`,
+            STRATOSPHERE: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 16.5H27L29 14.5L26 13H17.5L12 5H8.5L11.5 13H6.5L4.5 9.5H2.5L3.5 14L2.5 16.5H3Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M5 15.2H26.5" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M11.5 13L8.5 5H12L17.5 13" fill="#dc2626" fill-opacity="0.9"/>
+                <rect x="10.5" y="17.5" width="4.5" height="2.4" rx="1.1" fill="#334155" stroke="#38bdf8" stroke-width="0.9"/>
+                <rect x="16.5" y="17.5" width="4.5" height="2.4" rx="1.1" fill="#334155" stroke="#38bdf8" stroke-width="0.9"/>
+            </svg>`,
+            MEGATRON: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="18.5" width="24" height="6.5" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.6"/>
+                <circle cx="8" cy="21.8" r="1.7" fill="#94a3b8"/>
+                <circle cx="13" cy="21.8" r="1.7" fill="#94a3b8"/>
+                <circle cx="18" cy="21.8" r="1.7" fill="#94a3b8"/>
+                <circle cx="23" cy="21.8" r="1.7" fill="#94a3b8"/>
+                <path d="M6 18.5L9 12H19L22 18.5H6Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M19 13.5H30V16.2H19V13.5Z" fill="#475569" stroke="#0f172a" stroke-width="1.3"/>
+                <circle cx="29.5" cy="14.85" r="1.7" fill="#a855f7"/>
+                <rect x="10.5" y="14" width="6" height="2.2" rx="1" fill="#9333ea"/>
+            </svg>`,
+            ROLLBACK: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 19L19.5 14L20.5 17.5L4 22.5L3 19Z" fill="#334155" stroke="#facc15" stroke-width="1.3" stroke-linejoin="round"/>
+                <path d="M19.5 12H25.5L28.5 16.5V22H19.5V12Z" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+                <rect x="21.5" y="14" width="4.2" height="3.2" rx="0.6" fill="#38bdf8"/>
+                <rect x="18.2" y="9.5" width="2.2" height="3" rx="0.6" fill="#facc15" stroke="#0f172a" stroke-width="1"/>
+                <circle cx="9.5" cy="23.5" r="2.8" fill="#1e293b" stroke="#f8fafc" stroke-width="1.3"/>
+                <circle cx="24" cy="23.5" r="2.8" fill="#1e293b" stroke="#f8fafc" stroke-width="1.3"/>
+            </svg>`,
+            SONIC_JETSTREAM: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 20L27 12L19 20L23 26L14 19L5 20Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M4 11C10 8 18 8 24 10" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M2 15.5C9 12.5 17 12.5 23 14" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+                <path d="M4 25C10 23 17 22 22 23" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`,
+            FUSION_CANNON: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3" y="12" width="13" height="8" rx="2" fill="#475569" stroke="#0f172a" stroke-width="1.6"/>
+                <path d="M16 14L29 10L25 16L29 22L16 18V14Z" fill="#a855f7" stroke="#f8fafc" stroke-width="1.2" stroke-linejoin="round"/>
+                <circle cx="16" cy="16" r="3.4" fill="#ef4444"/>
+                <circle cx="16" cy="16" r="1.8" fill="#fef08a"/>
+            </svg>`,
+            ROLLBACK_WINCH: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="10" cy="16" r="5" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>
+                <circle cx="10" cy="16" r="2" fill="#1e293b"/>
+                <path d="M15 16H24" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M24 12C28 12 29 16 26 19C24 21 21 20 21.5 17.5" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>`,
             BUCKET_SMASH: `<svg viewBox="0 0 32 32" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 10L13 6L19 13L15 17L9 11" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M14 16L25 14L27 22L19 25L14 16Z" fill="#facc15" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>

@@ -15,6 +15,7 @@ import { applyBotRigMorph, buildRescueBotModel } from '../bots/botRigs.js';
 import { syncProgressionHUD } from '../progression/progression.js';
 import { spawnSparkleGlints } from './emergencies.js';
 import { updateBotRosterUI, syncHUDToActiveBot } from '../physics/player.js';
+import { AIRPORT_POS, MEGATRON_HIDEOUT_POS } from './airport.js';
 import { texHelipad } from '../rendering/textures.js';
 import { SVG_ICONS } from '../ui/icons.js';
 import {
@@ -216,6 +217,54 @@ export function syncVisitingAutobotsVisibility() {
                     "All aboard! I'm Toreinbotto, Shinkansen Express Rail Hero! Switch to me near Griffin Rock's railway tracks to transform into Bullet Train Mode!",
                     "My Train Mode locks right onto the steel rails — and if you spot the Mainland Express Tunnel Portal on the northern ridge, ride right inside for an undersea trip to Mainland Terminal!",
                     "Need to leave the tracks? Transform into my Sonic-Crest Parasaurolophus Dino Mode or Robot Mode anytime!"
+                ]
+            },
+            {
+                id: 'STRATOSPHERE',
+                name: 'STRATOSPHERE',
+                role: 'Heavy Airlift Jumbo Jet Commander',
+                voicePitch: 0.78,
+                badgeColor: '#0284c7',
+                x: AIRPORT_POS.x - 38,
+                y: 5.76,
+                z: AIRPORT_POS.z - 22,
+                rotY: 0,
+                dialogues: [
+                    "Cleared for takeoff! Stratosphere reporting in at Griffin Rock International Airport! Ready to rule the skies in 4-engine Jumbo Jet Mode!",
+                    "Line up on the runway to land and taxi right up to the hangar — or hit Sonic Jetstream Boost for maximum airlift power!",
+                    "Need extra wing power? My Sky-Condor Dino Mode and Sea-Clipper Boat Mode are locked and ready!"
+                ]
+            },
+            {
+                id: 'MEGATRON',
+                name: 'MEGATRON',
+                role: 'Cybertronian Warlord (Truce Ally)',
+                voicePitch: 0.62,
+                badgeColor: '#9333ea',
+                x: MEGATRON_HIDEOUT_POS.x,
+                y: 21.26,
+                z: MEGATRON_HIDEOUT_POS.z,
+                rotY: -2.2,
+                dialogues: [
+                    "You found my hidden Energon grotto. Impressive. Very well — while on Griffin Rock, consider this a temporary truce!",
+                    "My Cybertronian Battle Tank mode crushes every obstacle in its path — and wait until you unleash my Fusion Cannon!",
+                    "Don't get comfortable, Rescue Bot. For now, our interests align... unleash Giganotosaurus power!"
+                ]
+            },
+            {
+                id: 'ROLLBACK',
+                name: 'ROLLBACK',
+                role: 'Harbor Flatbed Recovery Specialist',
+                voicePitch: 0.86,
+                badgeColor: '#f59e0b',
+                x: 84,
+                y: 5.2,
+                z: 1142,
+                rotY: 0,
+                dialogues: [
+                    "Rollback on the docks! If anything breaks down, gets stuck, or needs hauling off the road, my flatbed tow truck has it covered!",
+                    "Use my Rollback Winch & Haul action to latch onto any nearby vehicle or street bin with my steel tow cable!",
+                    "On the water I deploy my Harbor Salvage Barge — and on land, Baryonyx Dino Mode gets the job done!"
                 ]
             }
         ];

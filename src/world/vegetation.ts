@@ -200,6 +200,10 @@ let lastColossalToastTime = 0;
             if (Math.hypot(x - 485, z - 295) < 58) return true;
             // Griffin Rock Truck Depot & Trailer Yard Clearing
             if (Math.hypot(x - (-165), z - 225) < 52) return true;
+            // Griffin Rock International Airport Runway & Terminal Clearing
+            if (Math.abs(x - (-680)) < 118 && Math.abs(z - 1180) < 68) return true;
+            // Hidden Dark-Basalt Energon Alcove Clearing
+            if (Math.hypot(x - 1140, z - (-760)) < 32) return true;
             const refDx = 448.0 - 347.8;
             const refDz = 295.0 - 211.5;
             const refLenSq = refDx * refDx + refDz * refDz;

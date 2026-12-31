@@ -446,6 +446,63 @@ export const BOT_METADATA: Record<string, BotMetaEntry> = {
         boatActionLabel: 'EXPRESS WAKE SURGE',
         dinoActionIcon: 'CREST_CHARGE',
         dinoActionLabel: 'SONIC CREST CHARGE'
+    },
+    STRATOSPHERE: {
+        name: 'STRATOSPHERE',
+        role: 'Heavy Airlift Jumbo Jet Commander',
+        voicePitch: 0.78,
+        vehName: 'JUMBO RESCUE JET',
+        boatName: 'SEA-CLIPPER',
+        dinoName: 'SKY-CONDOR',
+        colorClass: 'text-sky-200',
+        dotClass: 'bg-sky-400',
+        btnActionBg: 'from-sky-500 via-blue-700 to-red-700 border-sky-200',
+        botActionIcon: 'SONIC_JETSTREAM',
+        botActionLabel: 'SONIC JETSTREAM',
+        vehActionIcon: 'SONIC_JETSTREAM',
+        vehActionLabel: 'SONIC JETSTREAM BOOST',
+        boatActionIcon: 'CATAMARAN_JET',
+        boatActionLabel: 'SEA-CLIPPER HYDRO SURGE',
+        dinoActionIcon: 'SONIC_JETSTREAM',
+        dinoActionLabel: 'GALE WING DIVE'
+    },
+    MEGATRON: {
+        name: 'MEGATRON',
+        role: 'Cybertronian Warlord (Truce Ally)',
+        voicePitch: 0.62,
+        vehName: 'CYBERTRONIAN TANK',
+        boatName: 'DREADNOUGHT IRONCLAD',
+        dinoName: 'GIGANOTOSAURUS',
+        colorClass: 'text-purple-200',
+        dotClass: 'bg-purple-500',
+        btnActionBg: 'from-purple-700 via-slate-700 to-slate-900 border-purple-300',
+        botActionIcon: 'FUSION_CANNON',
+        botActionLabel: 'FUSION CANNON BLAST',
+        vehActionIcon: 'FUSION_CANNON',
+        vehActionLabel: 'FUSION CANNON BLAST',
+        boatActionIcon: 'FUSION_CANNON',
+        boatActionLabel: 'IRONCLAD BROADSIDE',
+        dinoActionIcon: 'FUSION_CANNON',
+        dinoActionLabel: 'APEX DARK ROAR'
+    },
+    ROLLBACK: {
+        name: 'ROLLBACK',
+        role: 'Harbor Flatbed Recovery Specialist',
+        voicePitch: 0.86,
+        vehName: 'FLATBED TOW TRUCK',
+        boatName: 'HARBOR SALVAGE BARGE',
+        dinoName: 'BARYONYX',
+        colorClass: 'text-amber-200',
+        dotClass: 'bg-amber-400',
+        btnActionBg: 'from-amber-500 via-orange-600 to-slate-900 border-amber-200',
+        botActionIcon: 'ROLLBACK_WINCH',
+        botActionLabel: 'ROLLBACK WINCH & HAUL',
+        vehActionIcon: 'ROLLBACK_WINCH',
+        vehActionLabel: 'ROLLBACK WINCH & HAUL',
+        boatActionIcon: 'ROLLBACK_WINCH',
+        boatActionLabel: 'SALVAGE BARGE SURGE',
+        dinoActionIcon: 'ROLLBACK_WINCH',
+        dinoActionLabel: 'CLAW SNAP RUSH'
     }
 };
 
@@ -491,7 +548,10 @@ export const BOT_GROUND_OFFSETS: Record<string, GroundOffsetEntry> = {
     QUICKSHADOW_MEGA: { bot: 0.72, veh: 0.37, dino: 0.82, boat: 0.25 },
     STARSPEED:        { bot: 0.72, veh: 1.55, dino: 0.82, boat: 0.28, hiddenVeh: 1.40 },
     RATCHET:          { bot: 0.76, veh: 0.02, dino: 0.78, boat: 0.96 },
-    TOREINBOTTO:      { bot: 0.76, veh: 0.00, dino: 0.78, boat: 0.42 }
+    TOREINBOTTO:      { bot: 0.76, veh: 0.00, dino: 0.78, boat: 0.42 },
+    STRATOSPHERE:     { bot: 0.76, veh: 0.02, dino: 0.78, boat: 0.48 },
+    MEGATRON:         { bot: 0.76, veh: 0.02, dino: 0.78, boat: 0.48 },
+    ROLLBACK:         { bot: 0.76, veh: 0.02, dino: 0.78, boat: 0.48 }
 };
 
 if (typeof window !== 'undefined') {

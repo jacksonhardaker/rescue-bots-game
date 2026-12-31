@@ -21,7 +21,10 @@ export function startBotCheck(canvasEl?: HTMLCanvasElement | null) {
         'QUICKSHADOW', 'QUICKSHADOW_MEGA',
         'STARSPEED',
         'RATCHET',
-        'TOREINBOTTO'
+        'TOREINBOTTO',
+        'STRATOSPHERE',
+        'MEGATRON',
+        'ROLLBACK'
     ];
     const MODES = ['bot', 'vehicle', 'boat', 'dino', 'hidden'];
 

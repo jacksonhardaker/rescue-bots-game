@@ -451,8 +451,8 @@ waypointGroup.add(wpArrowCone);
             const canTraverseWater = isAmphibiousVehicle || isHighTideWaterVeh || isHighTideAmphibiousDino;
             const isWaterBoat = isAmphibiousVehicle && ((player.targetBoatMorph ?? 0) > 0.05 || (player.boatMorph ?? 0) > 0.05 || isPointInWater(player.pos.x, player.pos.z));
             const isFlyingCopter = (
-                (player.botType === 'BLADES' && player.mode === 'DINO') ||
-                (player.botType === 'BLADES' && player.mode === 'VEHICLE' && !isWaterBoat) ||
+                ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && player.mode === 'DINO') ||
+                ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && player.mode === 'VEHICLE' && !isWaterBoat) ||
                 (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW') && !isWaterBoat)
             );
             let ty = getSurfaceHeight(hitPoint.x, hitPoint.z);
@@ -795,8 +795,8 @@ waypointGroup.add(wpArrowCone);
             const isSeaplaneVeh = isCustomSeaplane(player.botType) && player.mode === 'VEHICLE';
             const isWaterBoat = isAmphibiousVehicle && !isSeaplaneVeh && ((player.boatMorph || 0) > 0.05 || (player.targetBoatMorph || 0) > 0.05 || isPointInWater(player.pos.x, player.pos.z));
             const isFlyingCopter = (
-                (player.botType === 'BLADES' && player.mode === 'DINO') ||
-                (player.botType === 'BLADES' && player.mode === 'VEHICLE' && !isWaterBoat) ||
+                ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && player.mode === 'DINO') ||
+                ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && player.mode === 'VEHICLE' && !isWaterBoat) ||
                 (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW') && !isWaterBoat) ||
                 (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE' && !isWaterBoat) ||
                 (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
@@ -818,6 +818,9 @@ waypointGroup.add(wpArrowCone);
                     else if (player.botType === 'STARSPEED') maxSpeed = hasBoost ? 90 : 74; // Cosmic Jet Ski!
                     else if (player.botType === 'QUICKSHADOW') maxSpeed = hasBoost ? 88 : 72;
                     else if (player.botType === 'TOREINBOTTO') maxSpeed = hasBoost ? 88 : 72; // Express Rail-Ferry Catamaran!
+                    else if (player.botType === 'STRATOSPHERE') maxSpeed = hasBoost ? 88 : 70; // Sea-Clipper!
+                    else if (player.botType === 'MEGATRON') maxSpeed = hasBoost ? 84 : 66; // Dreadnought Ironclad!
+                    else if (player.botType === 'ROLLBACK') maxSpeed = hasBoost ? 80 : 62; // Salvage Barge!
                     else if (player.botType === 'BUMBLEBEE') maxSpeed = hasBoost ? 86 : 70;
                     else if (player.botType === 'BLADES') maxSpeed = hasBoost ? 82 : 66;
                     else if (player.botType === 'CHASE') maxSpeed = hasBoost ? 80 : 64;
@@ -828,6 +831,9 @@ waypointGroup.add(wpArrowCone);
                     else maxSpeed = hasBoost ? 64 : 48; // Boulder
                 } else {
                     if (player.botType === 'TOREINBOTTO') maxSpeed = hasBoost ? 96 : 72; // Shinkansen Express Bullet Train!
+                    else if (player.botType === 'STRATOSPHERE') maxSpeed = hasBoost ? 98 : 76; // 4-Engine Jumbo Rescue Jet!
+                    else if (player.botType === 'MEGATRON') maxSpeed = hasBoost ? 78 : 56; // Cybertronian Tank crushes off-road too!
+                    else if (player.botType === 'ROLLBACK') maxSpeed = hasBoost ? 78 : (onRoad ? 58 : 44); // Flatbed Tow Truck!
                     else if (player.botType === 'BLURR') maxSpeed = hasBoost ? 88 : (onRoad ? 72 : 54);
                     else if (player.botType === 'STARSPEED') maxSpeed = hasBoost ? 88 : (onRoad ? 68 : 64); // Dirt Bike shreds off-road!
                     else if (player.botType === 'QUICKSHADOW') maxSpeed = hasBoost ? 86 : (isFlyingCopter ? 74 : (onRoad ? 68 : 50));
@@ -857,6 +863,9 @@ waypointGroup.add(wpArrowCone);
                 else if (player.botType === 'STARSPEED') maxSpeed = hasBoost ? 84 : 66; // Spinosaurus cosmic sprint!
                 else if (player.botType === 'QUICKSHADOW') maxSpeed = hasBoost ? 82 : 64; // Dilophosaur stealth sprint
                 else if (player.botType === 'TOREINBOTTO') maxSpeed = hasBoost ? 84 : 64; // Parasaurolophus sonic sprint!
+                else if (player.botType === 'STRATOSPHERE') maxSpeed = hasBoost ? 92 : 72; // Giant Sky-Condor flight!
+                else if (player.botType === 'MEGATRON') maxSpeed = hasBoost ? 86 : 64; // Giganotosaurus apex charge!
+                else if (player.botType === 'ROLLBACK') maxSpeed = hasBoost ? 80 : 60; // Baryonyx sprint!
                 else if (player.botType === 'HIGHTIDE') maxSpeed = hasBoost ? 80 : 62; // Plesiosaur marine glide
                 else if (player.botType === 'SALVAGE') maxSpeed = hasBoost ? 62 : 44; // Ankylosaur armored march
                 else if (player.botType === 'BLADES') maxSpeed = hasBoost ? 80 : 64; // Pterosaur flight
@@ -1650,7 +1659,7 @@ waypointGroup.add(wpArrowCone);
                 player.grounded = true;
             } else if (isFlyingCopter) {
                 const maxFlyAlt = isUnderground ? 14 : 95;
-                const minFlyAlt = isSeaplaneVeh ? 0 : 2;
+                const minFlyAlt = (isSeaplaneVeh || (player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE')) ? 0 : 2;
                 if (isActionActive('secondaryAction')) player.flightAlt = Math.min(maxFlyAlt, player.flightAlt + 28 * dt);
                 if (isActionActive('descendAction')) player.flightAlt = Math.max(minFlyAlt, player.flightAlt - 28 * dt);
                 if (player.flightAlt > maxFlyAlt) player.flightAlt = maxFlyAlt;

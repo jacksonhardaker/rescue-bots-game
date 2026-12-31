@@ -177,6 +177,20 @@ import type { RampItem } from "../types/game.js";
                 h = h * flatFactor + 5.0 * (1 - flatFactor);
             }
 
+            // 13. Flatten Griffin Rock International Airport Plateau (around -680, 1180)
+            const distAirport = Math.hypot(x - (-680), z - 1180);
+            if (distAirport < 165) {
+                const flatFactor = Math.max(0, Math.min(1, (distAirport - 128) / 37));
+                h = h * flatFactor + 5.0 * (1 - flatFactor);
+            }
+
+            // 14. Flatten Hidden Dark-Basalt Energon Alcove Plateau (around 1140, -760 — matches ~21m natural flank height!)
+            const distMegatron = Math.hypot(x - 1140, z - (-760));
+            if (distMegatron < 76) {
+                const flatFactor = Math.max(0, Math.min(1, (distMegatron - 32) / 44));
+                h = h * flatFactor + 20.5 * (1 - flatFactor);
+            }
+
             // Carve Inner & Outer Ring Highways + North-South & East-West Arterials + Connecting Spurs
             const innerR = getInnerRoadRadius(theta);
             const outerR = getOuterRoadRadius(theta);
@@ -584,6 +598,8 @@ import type { RampItem } from "../types/game.js";
             if (Math.hypot(x - 96, z - (-86)) < 48) return "GRIFFIN ROCK GENERAL HOSPITAL";
             if (Math.hypot(x - 485, z - 295) < 56) return "GRIFFIN ROCK REFUSE CENTER";
             if (Math.hypot(x - (-165), z - 225) < 48) return "GRIFFIN ROCK TRUCK DEPOT";
+            if (Math.hypot(x - (-680), z - 1180) < 125) return "GRIFFIN ROCK AIRPORT";
+            if (Math.hypot(x - 1140, z - (-760)) < 35) return "HIDDEN ENERGON GROTTO";
             if (Math.hypot(x - 78, z + 15) < 26) return "GRIFFIN ROCK DINER";
             if (Math.hypot(x - (-1110), z - (-42)) < 32) return "ENERGON TURBO-CHARGER";
             if (Math.hypot(x - (-1085), z - 62) < 28) return "WEST GROUNDBRIDGE";

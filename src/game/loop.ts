@@ -84,6 +84,7 @@ import { updateSeasonalWorld } from '../world/seasonal.js';
 import { updateBotGarage } from '../world/garage.js';
 import { updateTruckDepot } from '../world/truckDepot.js';
 import { updateCustomVehicleActions } from '../world/customVehicleActions.js';
+import { updateAirportAndAlcove } from '../world/airport.js';
 import { updateMorBotBattle } from '../world/morbot.js';
 import { updateViewportCulling } from './culling.js';
 import { renderMinimap, renderTacticalMap } from '../ui/tacticalMap.js';
@@ -267,7 +268,7 @@ function updateSpeechBubbleProjection(dt: number) {
             const dt = Math.min(0.05, (now - lastTime) / 1000);
             lastTime = now;
 
-            const isFlyingCopter = (player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
+            const isFlyingCopter = ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                                    (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                                    (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
                                    (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO');
@@ -1449,6 +1450,7 @@ function updateSpeechBubbleProjection(dt: number) {
             updateBotGarage(dt, now);
             updateTruckDepot(dt, now);
             updateCustomVehicleActions(dt, now);
+            updateAirportAndAlcove(dt, now);
 
             // Update 3D Comic Speech Bubble Screen Projection
             updateSpeechBubbleProjection(dt);

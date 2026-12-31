@@ -126,6 +126,9 @@ export interface ProgressionData {
     starspeedDocked: boolean;
     ratchetDocked: boolean;
     toreinbottoDocked: boolean;
+    stratosphereDocked: boolean;
+    megatronDocked: boolean;
+    rollbackDocked: boolean;
     mainlandTunnelVisited: boolean;
     totalPatientsDelivered: number;
     totalPassengersDelivered: number;
@@ -210,6 +213,9 @@ export function createDefaultProgression(): ProgressionData {
         starspeedDocked: false,
         ratchetDocked: false,
         toreinbottoDocked: false,
+        stratosphereDocked: false,
+        megatronDocked: false,
+        rollbackDocked: false,
         mainlandTunnelVisited: false,
         totalPatientsDelivered: 0,
         totalPassengersDelivered: 0,
@@ -257,7 +263,7 @@ export function createDefaultProgression(): ProgressionData {
 
 export const progression: ProgressionData = createDefaultProgression();
 
-export const ALL_PLAYABLE_BOTS = ['BOULDER', 'HEATWAVE', 'CHASE', 'BLADES', 'OPTIMUS', 'BUMBLEBEE', 'BLURR', 'SALVAGE', 'HIGHTIDE', 'QUICKSHADOW', 'STARSPEED', 'RATCHET', 'TOREINBOTTO'];
+export const ALL_PLAYABLE_BOTS = ['BOULDER', 'HEATWAVE', 'CHASE', 'BLADES', 'OPTIMUS', 'BUMBLEBEE', 'BLURR', 'SALVAGE', 'HIGHTIDE', 'QUICKSHADOW', 'STARSPEED', 'RATCHET', 'TOREINBOTTO', 'STRATOSPHERE', 'MEGATRON', 'ROLLBACK'];
 export const VALID_PLAYER_MODES = ['BOT', 'VEHICLE', 'DINO', 'HIDDEN_VEHICLE'] as const;
 
 export type ProgressionMigrationFn = (data: Record<string, unknown>) => Record<string, unknown>;

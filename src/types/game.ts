@@ -14,7 +14,10 @@ export type BotType =
     | 'QUICKSHADOW'
     | 'STARSPEED'
     | 'RATCHET'
-    | 'TOREINBOTTO';
+    | 'TOREINBOTTO'
+    | 'STRATOSPHERE'
+    | 'MEGATRON'
+    | 'ROLLBACK';
 
 export type BotMode = 'BOT' | 'VEHICLE' | 'DINO' | 'HIDDEN_VEHICLE';
 
@@ -208,6 +211,12 @@ export interface BotRig {
     customIceRadar?: THREE.Object3D | null;
     customTrailerType?: SemiTrailerType;
     signatureMegaTrailer?: THREE.Object3D;
+    stratosphereJetShell?: THREE.Group;
+    stratosphereTurbines?: THREE.Object3D[];
+    megatronTankShell?: THREE.Group;
+    megatronTurret?: THREE.Object3D | null;
+    rollbackTruckShell?: THREE.Group;
+    rollbackStrobes?: THREE.Object3D[];
     dinoLowerJaw: THREE.Object3D | null;
     wheels: THREE.Object3D[];
     rotors: THREE.Object3D | null;

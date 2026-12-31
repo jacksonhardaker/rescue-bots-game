@@ -42,7 +42,7 @@ import {
     CUSTOM_VEHICLE_SPECS, CUSTOM_DINO_SPECS, CUSTOM_BOAT_SPECS,
     registerOrUpdateCustomBot, syncCustomBotRosterCards
 } from '../bots/customBot.js';
-import { triggerCustomVehicleAction } from '../world/customVehicleActions.js';
+import { triggerCustomVehicleAction, toggleTowWinchForBot } from '../world/customVehicleActions.js';
 import { triggerRailTunnelBoost } from '../world/railTunnel.js';
         export const BOT_CATCHPHRASES: Record<string, Record<string, string[]>> = {
             BOULDER: {
@@ -630,11 +630,101 @@ import { triggerRailTunnelBoost } from '../world/railTunnel.js';
                     "Express air-time! Whoa, look at that crest!",
                     "Right on track for an awesome stunt!"
                 ]
+            },
+            STRATOSPHERE: {
+                DEPLOY: [
+                    "Stratosphere ready for heavy airlift! Skies over Griffin Rock are clear!",
+                    "Four turbofans spun up — let's fly!"
+                ],
+                TO_VEHICLE: [
+                    "Stratosphere, transform! Jumbo Rescue Jet airborne!",
+                    "Cleared for takeoff on runway 09!"
+                ],
+                TO_DINO: [
+                    "Stratosphere, Dinobot mode! Sky-Condor taking flight!",
+                    "Spreading wings over Griffin Rock!"
+                ],
+                TO_BOT: [
+                    "Stratosphere, robot mode! Landing gear locked and standing tall!",
+                    "Touchdown complete — ready for ground rescue!"
+                ],
+                RESCUE: [
+                    "Mission airlift complete! Griffin Rock is safe!",
+                    "Smooth skies, heroic rescue!"
+                ],
+                WASH: [
+                    "Polished fuselage and sparkling wings!",
+                    "Ready for the next high-altitude flight!"
+                ],
+                STUNT: [
+                    "Sonic jetstream air-time!",
+                    "High-flying Rescue Bots style!"
+                ]
+            },
+            MEGATRON: {
+                DEPLOY: [
+                    "Megatron stands ready. Show me the biggest hazard this island has!",
+                    "Truce active — now witness true Cybertronian firepower!"
+                ],
+                TO_VEHICLE: [
+                    "Megatron, transform! Cybertronian Battle Tank rolling out!",
+                    "Heavy treads engaged — nothing stands in my way!"
+                ],
+                TO_DINO: [
+                    "Megatron, Dinobot mode! Giganotosaurus unleashed!",
+                    "Bow before the apex predator of Griffin Rock!"
+                ],
+                TO_BOT: [
+                    "Megatron, robot mode! Fusion Cannon charged and ready!",
+                    "Back on two feet — let's settle this swiftly."
+                ],
+                RESCUE: [
+                    "Hazard obliterated. Efficient as expected.",
+                    "Even a conqueror appreciates clean results!"
+                ],
+                WASH: [
+                    "Armor gleams like Cybertronian chrome!",
+                    "Acceptable polish — now back to business."
+                ],
+                STUNT: [
+                    "Behold aerial armored supremacy!",
+                    "Heavy metal achieves maximum altitude!"
+                ]
+            },
+            ROLLBACK: {
+                DEPLOY: [
+                    "Rollback on duty! Got a breakdown? I'll haul it out!",
+                    "Safety strobes active — flatbed deck ready to roll!"
+                ],
+                TO_VEHICLE: [
+                    "Rollback, transform! Flatbed Tow Truck rolling out!",
+                    "Winch cable spooled and amber beacons flashing!"
+                ],
+                TO_DINO: [
+                    "Rollback, Dinobot mode! Baryonyx clamping in!",
+                    "Hooked claws ready to pull anything clear!"
+                ],
+                TO_BOT: [
+                    "Rollback, robot mode! Harbor recovery reporting in!",
+                    "Back on the apron and ready for the next tow!"
+                ],
+                RESCUE: [
+                    "Towed clear and mission complete!",
+                    "Another road hazard hauled safely away!"
+                ],
+                WASH: [
+                    "Amber paint shining bright for the docks!",
+                    "Zero harbor grime left on this deck!"
+                ],
+                STUNT: [
+                    "Whoa! Flatbed catching serious air!",
+                    "Smooth landing — deck didn't even scratch!"
+                ]
             }
         };
 
         // botPhraseCounters exported in gameState.js
-const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPTIMUS: 0, BUMBLEBEE: 0, BLURR: 0, SALVAGE: 0, HIGHTIDE: 0, QUICKSHADOW: 0, STARSPEED: 0, RATCHET: 0, TOREINBOTTO: 0 };
+const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPTIMUS: 0, BUMBLEBEE: 0, BLURR: 0, SALVAGE: 0, HIGHTIDE: 0, QUICKSHADOW: 0, STARSPEED: 0, RATCHET: 0, TOREINBOTTO: 0, STRATOSPHERE: 0, MEGATRON: 0, ROLLBACK: 0 };
 
         export function speakBotCatchphrase(botType: string, eventKey: string) {
             const botLines = BOT_CATCHPHRASES[botType] && BOT_CATCHPHRASES[botType][eventKey];
@@ -836,7 +926,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
             updateCavernHUD();
 
-            const isFlyingCopter = ((player.botType === 'BLADES' && (isVeh || isDino)) ||
+            const isFlyingCopter = (((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && (isVeh || isDino)) ||
                                    (player.botType === 'QUICKSHADOW' && isVeh && isBotDocked('QUICKSHADOW')) ||
                                    (isCustomBotFlyingVehicle(player.botType) && isVeh) ||
                                    (isCustomBotFlyingDino(player.botType) && isDino) ||
@@ -890,7 +980,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
         export function getUnlockedPlayableBots() {
             const base = ['BOULDER', 'HEATWAVE', 'CHASE', 'BLADES'];
             const allies = Array.isArray(progression.discoveredAllies) ? progression.discoveredAllies : [];
-            const validAllies = ['OPTIMUS', 'BUMBLEBEE', 'BLURR', 'SALVAGE', 'HIGHTIDE', 'QUICKSHADOW', 'STARSPEED', 'RATCHET', 'TOREINBOTTO'].filter(id => allies.includes(id));
+            const validAllies = ['OPTIMUS', 'BUMBLEBEE', 'BLURR', 'SALVAGE', 'HIGHTIDE', 'QUICKSHADOW', 'STARSPEED', 'RATCHET', 'TOREINBOTTO', 'STRATOSPHERE', 'MEGATRON', 'ROLLBACK'].filter(id => allies.includes(id));
             const customIds = Array.isArray(progression.customBots) ? progression.customBots.map(cb => cb.id) : [];
             return [...base, ...validAllies, ...customIds];
         }
@@ -998,6 +1088,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             player.botType = newBotType;
             player.onRailwayTrack = false;
             player.hasWaypoint = false;
+            player.boostTimer = 0;
             waypointGroup.visible = false;
             if (newBotType !== 'HEATWAVE' && newBotType !== 'CHASE' && newBotType !== 'RATCHET') {
                 player.sirenActive = false;
@@ -1021,7 +1112,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             }
 
             // If switching to Blades, docked Quickshadow, flying custom bot, or a flying hidden vehicle while already in flight mode, lift into flight
-            const isNewBotFlying = (newBotType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
+            const isNewBotFlying = ((newBotType === 'BLADES' || newBotType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                                    (newBotType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                                    (isCustomBotFlyingVehicle(newBotType) && player.mode === 'VEHICLE') ||
                                    (isCustomBotFlyingDino(newBotType) && player.mode === 'DINO') ||
@@ -1134,7 +1225,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
             const inDeepWater = isSurface && isPointInWater(player.pos.x, player.pos.z) && !isNearWater(player.pos.x, player.pos.z, 6.0);
             const nearAnyWater = isSurface && (isPointInWater(player.pos.x, player.pos.z) || isNearWater(player.pos.x, player.pos.z, 10.0));
             const isAirborneFlyer = (
-                (player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
+                ((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                 (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                 (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
                 (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
@@ -1558,7 +1649,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.targetDinoMorph = 0.0;
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
-                if (player.botType === 'BLADES' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW')) || isCustomBotFlyingVehicle(player.botType)) {
+                if (player.botType === 'BLADES' || player.botType === 'STRATOSPHERE' || (player.botType === 'QUICKSHADOW' && isBotDocked('QUICKSHADOW')) || isCustomBotFlyingVehicle(player.botType)) {
                     player.flightAlt = Math.max(player.flightAlt, 16);
                     player.grounded = false;
                 } else {
@@ -1585,7 +1676,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 player.targetHiddenMorph = 0.0;
                 sfx.playTransform(true);
                 sfx.playDinoRoar(player.botType);
-                if (player.botType === 'BLADES' || isCustomBotFlyingDino(player.botType)) {
+                if (player.botType === 'BLADES' || player.botType === 'STRATOSPHERE' || isCustomBotFlyingDino(player.botType)) {
                     player.flightAlt = Math.max(player.flightAlt, 18);
                     player.grounded = false;
                 } else {
@@ -2554,6 +2645,78 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
                 return;
             }
 
+            if (player.botType === 'STRATOSPHERE') {
+                const isBoat = player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
+                player.boostTimer = 2.6;
+                player.speed = Math.max(player.speed + 26, isBoat ? 88 : 98);
+                sfx.playWarpWhoosh();
+                sfx.playStuntChime();
+                checkHitMorBotWithSpecialAbility(42.0, 'SONIC JETSTREAM BOOST');
+                spawnBurstParticles(player.pos.x, player.pos.y + 1.5, player.pos.z, 0x38bdf8, 26, 2.2);
+                spawnSparkleGlints(player.pos.x, player.pos.y + 1.8, player.pos.z, 20);
+                showToast(
+                    isBoat ? 'SEA-CLIPPER HYDRO SURGE!' : 'SONIC JETSTREAM BOOST!',
+                    isBoat ? 'Stratosphere carved across the surf!' : 'All 4 turbofans roaring at maximum thrust!'
+                );
+                beacons.forEach(beacon => {
+                    beacon.nodes.forEach(n => {
+                        if (!n.cleared && Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 28.0) {
+                            clearHazardNode(beacon, n, 'HEAVY');
+                        }
+                    });
+                });
+                return;
+            }
+
+            if (player.botType === 'MEGATRON') {
+                const aimX = player.pos.x + Math.sin(player.heading) * 10.5;
+                const aimZ = player.pos.z + Math.cos(player.heading) * 10.5;
+                player.smashTimer = 0.58;
+                player.boostTimer = 0;
+                sfx.playSmash();
+                sfx.playRockBreak();
+                if (!isUnderground && worldState.activeArea !== 'MOON') {
+                    checkBoulderScoopAttack(player.pos.x, player.pos.y, player.pos.z, player.heading, 12.0);
+                }
+                checkHitMorBotWithSpecialAbility(46.0, 'FUSION CANNON BLAST');
+                spawnBurstParticles(aimX, player.pos.y + 2.2, aimZ, 0xa855f7, 32, 2.6);
+                spawnBurstParticles(aimX, player.pos.y + 2.0, aimZ, 0xef4444, 22, 2.2);
+                spawnSparkleGlints(aimX, player.pos.y + 2.4, aimZ, 22);
+                showToast('FUSION CANNON BLAST!', 'Megatron fired a blazing dark-plasma shockwave!');
+                beacons.forEach(beacon => {
+                    beacon.nodes.forEach(n => {
+                        if (!n.cleared && Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 28.0) {
+                            clearHazardNode(beacon, n, 'HEAVY');
+                        }
+                    });
+                });
+                return;
+            }
+
+            if (player.botType === 'ROLLBACK') {
+                const isBoat = player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
+                if (!isBoat && worldState.activeArea === 'SURFACE' && toggleTowWinchForBot('Rollback', 0xf59e0b)) {
+                    return;
+                }
+                player.boostTimer = 2.1;
+                player.smashTimer = 0.45;
+                player.speed = Math.max(player.speed + 18, isBoat ? 80 : 72);
+                sfx.playStuntChime();
+                spawnBurstParticles(player.pos.x, player.pos.y + 1.4, player.pos.z, 0xf59e0b, 20, 1.7);
+                showToast(
+                    isBoat ? 'SALVAGE BARGE SURGE!' : 'ROLLBACK WINCH READY!',
+                    isBoat ? 'Harbor barge powered through the waves!' : 'Drive within 28m of any vehicle or bin to hook & tow!'
+                );
+                beacons.forEach(beacon => {
+                    beacon.nodes.forEach(n => {
+                        if (!n.cleared && Math.hypot(player.pos.x - n.x, player.pos.z - n.z) < 24.0) {
+                            clearHazardNode(beacon, n, 'HEAVY');
+                        }
+                    });
+                });
+                return;
+            }
+
             if (player.botType === 'TOREINBOTTO') {
                 const isBoat = player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
                 if (isBoat) {
@@ -2709,7 +2872,7 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
 
         export function triggerSecondaryAction() {
             const isBoat = player.botType !== 'HIGHTIDE' && player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
-            const isFlying = !isBoat && ((player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
+            const isFlying = !isBoat && (((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                              (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                              (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
                              (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
@@ -2734,13 +2897,14 @@ const _localPhraseCounters = { BOULDER: 0, HEATWAVE: 0, CHASE: 0, BLADES: 0, OPT
 
         export function triggerDescendAction() {
             const isBoat = player.botType !== 'HIGHTIDE' && player.mode === 'VEHICLE' && ((player.targetBoatMorph ?? 0) > 0.5 || (player.boatMorph ?? 0) > 0.4);
-            const isFlying = !isBoat && ((player.botType === 'BLADES' && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
+            const isFlying = !isBoat && (((player.botType === 'BLADES' || player.botType === 'STRATOSPHERE') && (player.mode === 'VEHICLE' || player.mode === 'DINO')) ||
                              (player.botType === 'QUICKSHADOW' && player.mode === 'VEHICLE' && isBotDocked('QUICKSHADOW')) ||
                              (isCustomBotFlyingVehicle(player.botType) && player.mode === 'VEHICLE') ||
                              (isCustomBotFlyingDino(player.botType) && player.mode === 'DINO') ||
                              isBotFlyingHiddenVehicle(player.botType, player.mode));
             if (isFlying) {
-                player.flightAlt = Math.max(2, player.flightAlt - 12);
+                const minAlt = player.botType === 'STRATOSPHERE' && player.mode === 'VEHICLE' ? 0 : 2;
+                player.flightAlt = Math.max(minAlt, player.flightAlt - 12);
                 sfx.playFlightDescend();
             }
         }

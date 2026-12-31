@@ -22,6 +22,7 @@ import {
 import { HQ_SWAP_PAD, HOSPITAL_POS, HOSPITAL_DROPOFF_PAD, bwX, bwZ, testYard } from '../world/buildings.js';
 import { REFUSE_CENTER_POS, REFUSE_TIPPING_PAD } from '../world/refuseCenter.js';
 import { TRUCK_DEPOT_POS, TRUCK_DEPOT_PAD_POS } from '../world/truckDepot.js';
+import { AIRPORT_POS } from '../world/airport.js';
 import { GARAGE_POS, GARAGE_PAD_POS } from '../world/garage.js';
 import { ICE_RINK_POS } from '../world/seasonal.js';
 import { isWinterSeasonActive } from '../settings/settings.js';
@@ -429,6 +430,11 @@ export function handleTacticalMapTap(clientX: number, clientY: number) {
                     worldZ = TRUCK_DEPOT_PAD_POS.z;
                     ty = getSurfaceHeight(worldX, worldZ);
                     destLabel = 'Griffin Rock Truck Depot';
+                } else if (Math.hypot(worldX - AIRPORT_POS.x, worldZ - AIRPORT_POS.z) < 95) {
+                    worldX = AIRPORT_POS.x;
+                    worldZ = AIRPORT_POS.z;
+                    ty = getSurfaceHeight(worldX, worldZ);
+                    destLabel = 'Griffin Rock International Airport';
                 } else if (isWinterSeasonActive() && Math.hypot(worldX - ICE_RINK_POS.x, worldZ - ICE_RINK_POS.z) < 55) {
                     worldX = ICE_RINK_POS.x;
                     worldZ = ICE_RINK_POS.z;
@@ -2260,6 +2266,7 @@ function ensureMinimapBgCache(w: number, h: number) {
                 { name: "BOT GARAGE", x: GARAGE_POS.x, z: GARAGE_POS.z, color: '#f59e0b' },
                 { name: "GRIFFIN HOSPITAL", x: HOSPITAL_POS.x, z: HOSPITAL_POS.z, color: '#dc2626' },
                 { name: "TRUCK DEPOT", x: TRUCK_DEPOT_POS.x, z: TRUCK_DEPOT_POS.z, color: '#f97316' },
+                { name: "AIRPORT", x: AIRPORT_POS.x, z: AIRPORT_POS.z, color: '#38bdf8' },
                 { name: "REFUSE CENTER", x: REFUSE_CENTER_POS.x, z: REFUSE_CENTER_POS.z, color: '#84cc16' },
                 ...(isWinterSeasonActive() ? [{ name: "TOWN ICE RINK", x: ICE_RINK_POS.x, z: ICE_RINK_POS.z, color: '#7dd3fc' }] : []),
                 { name: "DINO RIDGE", x: -750, z: -750, color: '#22c55e' },

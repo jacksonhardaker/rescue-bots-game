@@ -398,4 +398,27 @@ describe('Progression Schema Migrations & Backwards Compatibility', () => {
         assert.equal(missingCustom.playerBotType, 'BOULDER');
         assert.equal(missingCustom.buddyBotType, 'HEATWAVE');
     });
+
+    it('preserves STRATOSPHERE, MEGATRON, and ROLLBACK docked flags and discoveredAllies across normalization and migration', () => {
+        const legacy = migrateProgressionData({ saveVersion: 4, discoveredAllies: ['OPTIMUS'] });
+        assert.equal(legacy.stratosphereDocked, false);
+        assert.equal(legacy.megatronDocked, false);
+        assert.equal(legacy.rollbackDocked, false);
+
+        const withNewBots = normalizeProgressionData({
+            saveVersion: 4,
+            playerBotType: 'STRATOSPHERE',
+            buddyBotType: 'MEGATRON',
+            stratosphereDocked: true,
+            megatronDocked: true,
+            rollbackDocked: true,
+            discoveredAllies: ['STRATOSPHERE', 'MEGATRON', 'ROLLBACK']
+        });
+        assert.equal(withNewBots.playerBotType, 'STRATOSPHERE');
+        assert.equal(withNewBots.buddyBotType, 'MEGATRON');
+        assert.equal(withNewBots.stratosphereDocked, true);
+        assert.equal(withNewBots.megatronDocked, true);
+        assert.equal(withNewBots.rollbackDocked, true);
+        assert.deepEqual(withNewBots.discoveredAllies, ['STRATOSPHERE', 'MEGATRON', 'ROLLBACK']);
+    });
 });

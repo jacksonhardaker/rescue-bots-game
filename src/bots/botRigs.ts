@@ -18,6 +18,9 @@ import { buildQuickshadow } from "./quickshadow.js";
 import { buildStarspeed } from "./starspeed.js";
 import { buildRatchet } from "./ratchet.js";
 import { buildToreinbotto } from "./toreinbotto.js";
+import { buildStratosphere } from "./stratosphere.js";
+import { buildMegatron } from "./megatron.js";
+import { buildRollback } from "./rollback.js";
 import { isCustomBot, getCustomBotConfig, buildCustomBotRigParts } from "./customBot.js";
 import { animateBotBoatMorph } from "./botBoats.js";
 import type { BotRig, LightbarAssembly } from "../types/game.js";
@@ -60,6 +63,12 @@ interface DetailedBotRig extends BotRig {
     ratchetAmbulanceShell?: THREE.Object3D;
     toreinbottoTrainShell?: THREE.Object3D;
     toreinbottoTrainCars?: Array<{ group: THREE.Group; offset: number }>;
+    stratosphereJetShell?: THREE.Group;
+    stratosphereTurbines?: THREE.Object3D[];
+    megatronTankShell?: THREE.Group;
+    megatronTurret?: THREE.Object3D | null;
+    rollbackTruckShell?: THREE.Group;
+    rollbackStrobes?: THREE.Object3D[];
 }
 
 export const BOT_SCALES: Record<string, number> = {
@@ -85,7 +94,10 @@ export const BOT_SCALES: Record<string, number> = {
     QUICKSHADOW_MEGA: 1.65,
     STARSPEED: 1.0,
     RATCHET: 1.0,
-    TOREINBOTTO: 1.0
+    TOREINBOTTO: 1.0,
+    STRATOSPHERE: 1.08,
+    MEGATRON: 1.06,
+    ROLLBACK: 1.0
 };
 
 export function getBotScale(botType: string): number {
@@ -251,6 +263,9 @@ export function buildRescueBotModel(botType: string): BotRig {
     else if (botType === "STARSPEED") buildStarspeed(parts);
     else if (botType === "RATCHET") buildRatchet(parts);
     else if (botType === "TOREINBOTTO") buildToreinbotto(parts);
+    else if (botType === "STRATOSPHERE") buildStratosphere(parts);
+    else if (botType === "MEGATRON") buildMegatron(parts);
+    else if (botType === "ROLLBACK") buildRollback(parts);
     else if (isCustomBot(botType)) {
         const customCfg = getCustomBotConfig(botType);
         if (customCfg) buildCustomBotRigParts(parts, customCfg);
@@ -308,7 +323,7 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
             const scoopProgress = scoopTimer > 0 ? (1.0 - scoopTimer / 0.85) : 0;
             const scoopLift = scoopTimer > 0 ? Math.sin(scoopProgress * Math.PI) : 0;
             const scoopCurl = scoopTimer > 0 ? Math.sin((scoopProgress - 0.18) * Math.PI * 1.2) : 0;
-            const isPtero = rig.botType === 'BLADES' || rig.customDinoType === 'QUETZALCOATLUS';
+            const isPtero = rig.botType === 'BLADES' || rig.botType === 'STRATOSPHERE' || rig.customDinoType === 'QUETZALCOATLUS';
             const isQuadrupedDino = (
                 rig.botType === 'BOULDER' ||
                 rig.botType === 'HEATWAVE' ||
@@ -454,6 +469,75 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
                 if (showTrain) {
                     const s = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(trainAlpha, 0.05, 0.85));
                     rig.toreinbottoTrainShell.scale.setScalar(s);
+                }
+                const hideLimbs = (m > 0.52 || boatMorph > 0.35);
+                rig.torso.visible = !hideLimbs && d < 0.45;
+                rig.head.visible = !hideLimbs && d < 0.45;
+                rig.leftArm.visible = !hideLimbs && d < 0.45;
+                rig.rightArm.visible = !hideLimbs && d < 0.45;
+                rig.leftLeg.visible = !hideLimbs;
+                rig.rightLeg.visible = !hideLimbs;
+            }
+
+            // Stratosphere Jumbo Rescue Jet shell unfold + spinning 4-engine turbofans
+            if (rig.botType === 'STRATOSPHERE' && rig.stratosphereJetShell) {
+                const jetAlpha = Math.max(0, m - boatMorph);
+                const showJet = jetAlpha > 0.06;
+                rig.stratosphereJetShell.visible = showJet;
+                if (showJet) {
+                    const s = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(jetAlpha, 0.05, 0.85));
+                    rig.stratosphereJetShell.scale.setScalar(s);
+                    if (rig.stratosphereTurbines) {
+                        const spinRate = 0.015 + Math.min(1, Math.abs(speed) / 40) * 0.03;
+                        for (let ti = 0; ti < rig.stratosphereTurbines.length; ti++) {
+                            rig.stratosphereTurbines[ti].rotation.z += spinRate * 8;
+                        }
+                    }
+                }
+                const hideLimbs = (m > 0.52 || boatMorph > 0.35);
+                rig.torso.visible = !hideLimbs && d < 0.45;
+                rig.head.visible = !hideLimbs && d < 0.45;
+                rig.leftArm.visible = !hideLimbs && d < 0.45;
+                rig.rightArm.visible = !hideLimbs && d < 0.45;
+                rig.leftLeg.visible = !hideLimbs;
+                rig.rightLeg.visible = !hideLimbs;
+            }
+
+            // Megatron Cybertronian Battle Tank shell unfold + subtle turret slew
+            if (rig.botType === 'MEGATRON' && rig.megatronTankShell) {
+                const tankAlpha = Math.max(0, m - boatMorph);
+                const showTank = tankAlpha > 0.06;
+                rig.megatronTankShell.visible = showTank;
+                if (showTank) {
+                    const s = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(tankAlpha, 0.05, 0.85));
+                    rig.megatronTankShell.scale.setScalar(s);
+                    if (rig.megatronTurret) {
+                        rig.megatronTurret.rotation.y = Math.sin(now * 0.0009) * 0.14;
+                    }
+                }
+                const hideLimbs = (m > 0.52 || boatMorph > 0.35);
+                rig.torso.visible = !hideLimbs && d < 0.45;
+                rig.head.visible = !hideLimbs && d < 0.45;
+                rig.leftArm.visible = !hideLimbs && d < 0.45;
+                rig.rightArm.visible = !hideLimbs && d < 0.45;
+                rig.leftLeg.visible = !hideLimbs;
+                rig.rightLeg.visible = !hideLimbs;
+            }
+
+            // Rollback Flatbed Tow Truck shell unfold + flashing amber strobes
+            if (rig.botType === 'ROLLBACK' && rig.rollbackTruckShell) {
+                const towAlpha = Math.max(0, m - boatMorph);
+                const showTow = towAlpha > 0.06;
+                rig.rollbackTruckShell.visible = showTow;
+                if (showTow) {
+                    const s = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.smoothstep(towAlpha, 0.05, 0.85));
+                    rig.rollbackTruckShell.scale.setScalar(s);
+                    if (rig.rollbackStrobes) {
+                        const flash = Math.floor(now / 220) % 2 === 0;
+                        rig.rollbackStrobes.forEach((st, idx) => {
+                            st.scale.setScalar((idx % 2 === 0 ? flash : !flash) ? 1.25 : 0.72);
+                        });
+                    }
                 }
                 const hideLimbs = (m > 0.52 || boatMorph > 0.35);
                 rig.torso.visible = !hideLimbs && d < 0.45;
@@ -1069,7 +1153,7 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
                         rig.dinoLeftHand.rotation.x = 0.32 + smashOffset * 0.45;
                         rig.dinoRightHand.rotation.x = 0.32 + smashOffset * 0.45;
                     }
-                } else if (rig.botType === 'BLADES') {
+                } else if (rig.botType === 'BLADES' || rig.botType === 'STRATOSPHERE') {
                     rig.dinoHead.position.set(0, 2.35, 1.35);
                     rig.dinoHead.rotation.x = isMoving ? 0.12 : 0;
                     rig.dinoTail.position.set(0, 2.25, -1.45);
@@ -1202,7 +1286,7 @@ export function applyBotRigMorph(rigInput: BotRig, m: number, d: number, walkCyc
                     }
                     rig.dinoTail.position.set(0, 2.15, -1.55);
                     rig.dinoTail.rotation.y = (isMoving ? walkSin * 0.42 : Math.sin(now * 0.003) * 0.14) + smashOffset * 0.6;
-                } else if (rig.botType === 'STARSPEED' || rig.botType === 'TOREINBOTTO') {
+                } else if (rig.botType === 'STARSPEED' || rig.botType === 'TOREINBOTTO' || rig.botType === 'MEGATRON' || rig.botType === 'ROLLBACK') {
                     // Bipedal Spinosaurus (Starspeed) & Parasaurolophus (Toreinbotto): articulated head bob, tail counterbalance, and 3-joint forearms!
                     rig.dinoHead.rotation.x = (isMoving ? Math.sin(walkCycle * 2) * 0.09 : Math.sin(now * 0.0028) * 0.04) - smashOffset * 0.25;
                     rig.dinoTail.rotation.y = (isMoving ? walkSin * 0.40 : Math.sin(now * 0.003) * 0.14) + smashOffset * 0.25;
@@ -1633,7 +1717,10 @@ export function initBotRigs(scene?: THREE.Scene | null): Record<string, BotRig> 
         QUICKSHADOW: buildRescueBotModel("QUICKSHADOW"),
         STARSPEED: buildRescueBotModel("STARSPEED"),
         RATCHET: buildRescueBotModel("RATCHET"),
-        TOREINBOTTO: buildRescueBotModel("TOREINBOTTO")
+        TOREINBOTTO: buildRescueBotModel("TOREINBOTTO"),
+        STRATOSPHERE: buildRescueBotModel("STRATOSPHERE"),
+        MEGATRON: buildRescueBotModel("MEGATRON"),
+        ROLLBACK: buildRescueBotModel("ROLLBACK")
     };
 
     if (scene) {

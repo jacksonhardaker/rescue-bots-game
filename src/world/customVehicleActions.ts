@@ -303,6 +303,12 @@ function tryToggleTowWreckerWinch(s: THREE.Scene): boolean {
     return true;
 }
 
+export function toggleTowWinchForBot(_botName: string, _accentHex: number): boolean {
+    const s = getActiveScene();
+    if (!s || worldState.activeArea !== 'SURFACE') return false;
+    return tryToggleTowWreckerWinch(s);
+}
+
 /**
  * Dispatches the unique real-world interactive action for any of the 6 Custom Garage Vehicle Modes!
  */
@@ -427,9 +433,9 @@ export function updateCustomVehicleActions(dt: number, now: number): void {
         }
     }
 
-    // 2. Tow Wrecker Active 3D Cable & Smooth Hauling Physics!
+    // 2. Tow Wrecker / Rollback Active 3D Cable & Smooth Hauling Physics!
     if (_towedTarget) {
-        const stillWrecker = isCustomBot(player.botType) && getCustomBotConfig(player.botType)?.vehicleType === 'TOW_WRECKER';
+        const stillWrecker = player.botType === 'ROLLBACK' || (isCustomBot(player.botType) && getCustomBotConfig(player.botType)?.vehicleType === 'TOW_WRECKER');
         if (!stillWrecker) {
             releaseTowTarget(true);
             return;

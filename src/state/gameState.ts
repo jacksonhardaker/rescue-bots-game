@@ -241,7 +241,10 @@ export const botPhraseCounters: Record<string, number> = {
     QUICKSHADOW: 0,
     STARSPEED: 0,
     RATCHET: 0,
-    TOREINBOTTO: 0
+    TOREINBOTTO: 0,
+    STRATOSPHERE: 0,
+    MEGATRON: 0,
+    ROLLBACK: 0
 };
 
 if (typeof window !== 'undefined') {

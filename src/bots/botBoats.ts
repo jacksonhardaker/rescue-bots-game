@@ -1303,6 +1303,16 @@ export function animateBotBoatMorph(rig: BoatBotRig, boatMorph: number, now: num
             break;
         }
 
+        case 'STRATOSPHERE':
+        case 'MEGATRON':
+        case 'ROLLBACK': {
+            const hulls = rig.customBoatHulls as THREE.Object3D | undefined;
+            const cabin = rig.customBoatCabin as THREE.Object3D | undefined;
+            if (hulls) hulls.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, tDeploy));
+            if (cabin) cabin.scale.setScalar(THREE.MathUtils.lerp(0.01, 1.0, THREE.MathUtils.smoothstep(b, 0.18, 0.92)));
+            break;
+        }
+
         default: {
             const customHulls = rig.customBoatHulls as THREE.Object3D | undefined;
             const customCabin = rig.customBoatCabin as THREE.Object3D | undefined;
@@ -1602,5 +1612,130 @@ export function buildToreinbottoBoat(parts: BotRig) {
     boatGroup.add(bridge);
     parts.toreinbottoBoatBridge = bridge;
 
+    applyCartoonInkOutlines(boatGroup, 1.04, true);
+}
+
+// 11. STRATOSPHERE: AMPHIBIOUS SEA-CLIPPER FLYING BOAT
+export function buildStratosphereBoat(parts: BotRig) {
+    const boatGroup = new THREE.Group();
+    boatGroup.userData.isBoatPart = true;
+    boatGroup.visible = false;
+    parts.boatGroup = boatGroup;
+    parts.chassis.add(boatGroup);
+
+    const matWhite = new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: toonGrad4 });
+    const matSky = new THREE.MeshToonMaterial({ color: 0x0284c7, gradientMap: toonGrad4 });
+    const matRed = new THREE.MeshToonMaterial({ color: 0xdc2626, gradientMap: toonGrad3 });
+    const matGlass = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const hulls = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.05, 6.8), matWhite);
+    body.position.set(0, 0.45, 0);
+    const prow = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.5, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), matSky);
+    prow.scale.set(1.25, 0.48, 1.0);
+    prow.position.set(0, 0.48, 4.4);
+    ([-2.2, 2.2] as const).forEach(ox => {
+        const sponson = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 3.8), matRed);
+        sponson.position.set(ox, 0.32, -0.2);
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 0.65), matWhite);
+        strut.position.set(ox * 0.65, 0.52, -0.2);
+        hulls.add(sponson, strut);
+    });
+    hulls.add(body, prow);
+
+    const cabin = new THREE.Group();
+    cabin.position.set(0, 1.05, 0.35);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.05, 3.4), matWhite);
+    deck.position.y = 0.52;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 0.18), matGlass);
+    win.position.set(0, 0.72, 1.72);
+    win.userData.noOutline = true;
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.85, 1.55), matRed);
+    fin.position.set(0, 1.45, -1.95);
+    cabin.add(deck, win, fin);
+
+    boatGroup.add(hulls, cabin);
+    parts.customBoatHulls = hulls;
+    parts.customBoatCabin = cabin;
+    applyCartoonInkOutlines(boatGroup, 1.04, true);
+}
+
+// 12. MEGATRON: ARMORED DREADNOUGHT IRONCLAD
+export function buildMegatronBoat(parts: BotRig) {
+    const boatGroup = new THREE.Group();
+    boatGroup.userData.isBoatPart = true;
+    boatGroup.visible = false;
+    parts.boatGroup = boatGroup;
+    parts.chassis.add(boatGroup);
+
+    const matSilver = new THREE.MeshToonMaterial({ color: 0xcbd5e1, gradientMap: toonGrad4 });
+    const matGunmetal = new THREE.MeshToonMaterial({ color: 0x334155, gradientMap: toonGrad4 });
+    const matPurple = new THREE.MeshToonMaterial({ color: 0x9333ea, gradientMap: toonGrad3 });
+    const matGlow = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+
+    const hulls = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 6.8), matGunmetal);
+    hull.position.set(0, 0.48, 0);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.8, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2), matSilver);
+    bow.scale.set(1.1, 0.56, 1.0);
+    bow.position.set(0, 0.48, 4.6);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.28, 6.6), matPurple);
+    trim.position.set(0, 0.88, 0);
+    hulls.add(hull, bow, trim);
+
+    const cabin = new THREE.Group();
+    cabin.position.set(0, 1.15, -0.2);
+    const turret = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.15, 3.0), matSilver);
+    turret.position.y = 0.58;
+    ([-0.55, 0.55] as const).forEach(bx => {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.6, 8).rotateX(Math.PI / 2), matGunmetal);
+        b.position.set(bx, 0.65, 2.8);
+        const g = new THREE.Mesh(new THREE.CircleGeometry(0.18, 8), matGlow);
+        g.position.set(bx, 0.65, 4.62);
+        g.userData.noOutline = true;
+        cabin.add(b, g);
+    });
+    cabin.add(turret);
+
+    boatGroup.add(hulls, cabin);
+    parts.customBoatHulls = hulls;
+    parts.customBoatCabin = cabin;
+    applyCartoonInkOutlines(boatGroup, 1.04, true);
+}
+
+// 13. ROLLBACK: HARBOR SALVAGE BARGE
+export function buildRollbackBoat(parts: BotRig) {
+    const boatGroup = new THREE.Group();
+    boatGroup.userData.isBoatPart = true;
+    boatGroup.visible = false;
+    parts.boatGroup = boatGroup;
+    parts.chassis.add(boatGroup);
+
+    const matAmber = new THREE.MeshToonMaterial({ color: 0xf59e0b, gradientMap: toonGrad4 });
+    const matCharcoal = new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: toonGrad3 });
+    const matYellow = new THREE.MeshToonMaterial({ color: 0xfacc15, gradientMap: toonGrad3 });
+    const matGlass = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const hulls = new THREE.Group();
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.96, 6.6), matCharcoal);
+    deck.position.set(0, 0.42, 0);
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.34, 6.8), matAmber);
+    bumper.position.set(0, 0.62, 0);
+    hulls.add(deck, bumper);
+
+    const cabin = new THREE.Group();
+    cabin.position.set(0, 0.95, 1.05);
+    const house = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 2.35), matAmber);
+    house.position.y = 0.68;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.52, 0.16), matGlass);
+    win.position.set(0, 0.92, 1.19);
+    win.userData.noOutline = true;
+    const winchFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 0.35), matYellow);
+    winchFrame.position.set(0, 0.72, -2.55);
+    cabin.add(house, win, winchFrame);
+
+    boatGroup.add(hulls, cabin);
+    parts.customBoatHulls = hulls;
+    parts.customBoatCabin = cabin;
     applyCartoonInkOutlines(boatGroup, 1.04, true);
 }
